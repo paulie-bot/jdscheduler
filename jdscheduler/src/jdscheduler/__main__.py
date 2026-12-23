@@ -261,7 +261,7 @@ def update_time_button(window, tlabel, fblabel):
                 texttoupdate = currentschedule.getCurrentPeriod(lunch=schedule[11])
             print(texttoupdate)
 
-            if toga.platform.current_platform == "iOS" and datetime.strptime(time_str, "%H:%M:%S") > datetime.strptime(texttoupdate[1], "%H:%M:%S") and notification_sent == False and "Passing Period" not in texttoupdate[0][2]:
+            if toga.platform.current_platform == "iOS" and datetime.strptime("00:05:00", "%H:%M:%S") > datetime.strptime(texttoupdate[1], "%H:%M:%S") and notification_sent == False and "Passing Period" not in texttoupdate[0][2]:
                 ios_notification(title="Next Class Starting Soon", body="", delay_seconds=0.1)
                 notification_sent = True
 
