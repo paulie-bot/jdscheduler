@@ -283,7 +283,7 @@ class HelloWorld(toga.App):
     def startup(self):
         if toga.platform.current_platform == "iOS":
             request_notification_permission()
-            
+
         self.scheduletext = ""
         self.daylabel = toga.Label(f"Current day: {day[0]}")
         if day[0] == "A":
@@ -436,7 +436,8 @@ class HelloWorld(toga.App):
 
     def test_notification(self, btn):
         if toga.platform.current_platform == "iOS":
-            ios_notification(title="Testing", body="testing", delay_seconds=2)
+            ios_notification(title="Testing", body="testing", delay_seconds=5.0)
+
     def go_back(self, btn):
         self.main_window.content = self.main_box
 
