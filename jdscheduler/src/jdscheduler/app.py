@@ -1,7 +1,5 @@
-"""
-togatesting
-"""
-
+import os
+os.environ["TOGA_WINFORMS_USE_NETFX"] = "1" #make .net framework toga complaint go away
 import toga
 from toga.style import Pack
 from toga.constants import Direction
@@ -9,7 +7,9 @@ from toga.style.pack import COLUMN, ROW, HIDDEN, VISIBLE
 from datetime import *
 import time
 import threading
-from pathlib import Path
+
+
+
 
 a_day_schedule = [1, 2, 3, 5, 6, 7]
 b_day_schedule = [4, 1, 2, 8, 5, 6]
@@ -69,9 +69,7 @@ midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
 elapsed = now - midnight
 seconds_elapsed = elapsed.total_seconds()
 
-app_dir = Path(__file__).resolve().parent
-
-with open(app_dir / "daystoignore.txt", 'r') as file:
+with open('daystoignore.txt', 'r') as file:
     daysoff = file.readlines()
 
     for i in range(len(daysoff)):
@@ -134,8 +132,6 @@ def iterateDays(start, startingdayletter, targetdate, dyo):
     while datetime.strptime(start, "%m/%d/%Y") < datetime.strptime(targetdate, "%m/%d/%Y"):
         start = addDay(start, 1)
         if start not in dyo:
-            print("here")
-
             if startingdayletter == "A":
                 startingdayletter = "B"
             elif startingdayletter == "B":
@@ -147,32 +143,34 @@ def iterateDays(start, startingdayletter, targetdate, dyo):
 
     return [start, startingdayletter]
 
-with open(app_dir / 'daydate.txt', 'r') as file:
+with open('daydate.txt', 'r') as file:
     day = file.readlines()
     for i in range(len(day)):
         day[i] = day[i].strip()
 
 daylettertoset = day[0]
 day_over = False
+notifications_enabled = False
+notification_sent = False
 
 if ((seconds_elapsed > 52260 or seconds_elapsed < 27600) and readable_current_date not in daysoff) or datetime.strptime(day[1], "%m/%d/%Y") < datetime.strptime(readable_current_date, "%m/%d/%Y"):
     day_over = True
     #works if its the day before the day off,  does not work otherwise.  will fix later
     updated_schedule = iterateDays(day[1], daylettertoset, findNextDayNotOff(readable_current_date, daysoff), daysoff)
 
-    with open(app_dir / 'daydate.txt', 'w') as f:
+    with open('daydate.txt', 'w') as f:
         f.write(f"{updated_schedule[1]}\n")
         f.write(updated_schedule[0])
 
 if readable_current_date in daysoff:
     day_over = True
 
-with open(app_dir / 'daydate.txt', 'r') as file:
+with open('daydate.txt', 'r') as file:
     day = file.readlines()
     for i in range(len(day)):
         day[i] = day[i].strip()
 
-with open(app_dir / 'schedule.txt', 'r') as file:
+with open('schedule.txt', 'r') as file:
     schedule = file.readlines()
 
     for i in range(len(schedule)):
@@ -195,6 +193,49 @@ def updatelbl(lbl, text):
         pass
 currentschedule = ScheduleBuilder()
 
+if toga.platform.current_platform == "iOS":
+    import ctypes
+    from rubicon.objc import ObjCClass, Block
+
+    ctypes.cdll.LoadLibrary("/System/Library/Frameworks/UserNotifications.framework/UserNotifications")
+
+    UNUserNotificationCenter = ObjCClass("UNUserNotificationCenter")
+    UNMutableNotificationContent = ObjCClass("UNMutableNotificationContent")
+    UNTimeIntervalNotificationTrigger = ObjCClass("UNTimeIntervalNotificationTrigger")
+    UNNotificationRequest = ObjCClass("UNNotificationRequest")
+    UNNotificationSound = ObjCClass("UNNotificationSound")
+
+    def request_notification_permission():
+        center = UNUserNotificationCenter.currentNotificationCenter()
+
+        options = (1 << 0) | (1 << 1) | (1 << 2) # Options: Badge (1 << 0) | Sound (1 << 1) | Alert (1 << 2) = 7
+
+        def completion_handler(granted: bool, error: ObjCClass):
+            if granted:
+                print("Notification permission granted.")
+            else:
+                print("Notification permission denied.")
+
+        # Wrap the Python callback in an Objective-C Block
+        block_handler = Block(completion_handler, None, ctypes.c_bool, ctypes.c_void_p)
+        center.requestAuthorizationWithOptions(options, completionHandler=block_handler)
+    def ios_notification(title: str, body: str, delay_seconds: float = 5.0):
+        center = UNUserNotificationCenter.currentNotificationCenter()
+        content = UNMutableNotificationContent.alloc().init()
+        content.title = title
+        content.body = body
+        content.sound = UNNotificationSound.defaultSound()
+
+        trigger = UNTimeIntervalNotificationTrigger.triggerWithTimeInterval(delay_seconds, repeats=False) #declare delay
+        request = UNNotificationRequest.requestWithIdentifier("toga-local-notif", content=content, trigger=trigger) #send notification request?
+
+        def add_completion(error: ObjCClass) -> None:
+            if error:
+                print("Error scheduling notification:", error)
+
+        block_handler = Block(add_completion, None, ctypes.c_void_p)
+        center.addNotificationRequest(request, withCompletionHandler=block_handler)
+
 def update_time_button(window, tlabel, fblabel):
     while True:
         now = datetime.now()
@@ -210,12 +251,28 @@ def update_time_button(window, tlabel, fblabel):
         if day_over:
             update_text = f"Time until first bell (7:40am): {timedelta(seconds=int(((returnSecondsAt("24:00")*daysUntil(day[1])) - seconds_elapsed)+returnSecondsAt("7:40")))}"
         else:
-            texttoupdate = currentschedule.getCurrentPeriod()
+            if day[0] == "A":
+                texttoupdate = currentschedule.getCurrentPeriod(lunch=schedule[8])
+            elif day[0] == "B":
+                texttoupdate = currentschedule.getCurrentPeriod(lunch=schedule[9])
+            elif day[0] == "C":
+                texttoupdate = currentschedule.getCurrentPeriod(lunch=schedule[10])
+            elif day[0] == "D":
+                texttoupdate = currentschedule.getCurrentPeriod(lunch=schedule[11])
             print(texttoupdate)
+
+            if toga.platform.current_platform == "iOS" and datetime.strptime(time_str, "%H:%M:%S") > datetime.strptime(texttoupdate[1], "%H:%M:%S") and notification_sent == False and "Passing Period" not in texttoupdate[0][2]:
+                ios_notification(title="Next Class Starting Soon", body="", delay_seconds=0.1)
+                notification_sent = True
+
             try:
-                update_text = f"{texttoupdate[0][2].strip("L1 ").strip("L2 ").strip("L3 ")}: {texttoupdate[1]} Remaining"
+                if "Passing Period" not in texttoupdate[0][2]:
+                    notification_sent = False
+                
+                update_text = f"{texttoupdate[0][2].replace('L1 ', '').replace('L2 ', '').replace('L3 ', '')}: {texttoupdate[1]} Remaining"
             except:
                 pass
+
         #print(update_text)
         window.loop.call_soon_threadsafe(updatelbl, fblabel, update_text)
         time.sleep(1)
@@ -225,7 +282,7 @@ class HelloWorld(toga.App):
         self.scheduletext = ""
         self.daylabel = toga.Label(f"Current day: {day[0]}")
         if day[0] == "A":
-            self.block1label = toga.Label(f"Block 1: {schedule[a_day_schedule[0]-1]}", style=Pack(font_size=12, text_align="left"))
+            self.block1label = toga.Label(f"Block 1: {schedule[a_day_schedule[0]-1]}", style=Pack(font_size=10, text_align="left"))
             self.block2label = toga.Label(f"Block 2: {schedule[a_day_schedule[1]-1]}", style=Pack(font_size=10, text_align="left"))
             self.block3label = toga.Label(f"Block 3: {schedule[a_day_schedule[2]-1]}", style=Pack(font_size=10, text_align="left"))
             if schedule[8] == "1":
@@ -300,9 +357,15 @@ class HelloWorld(toga.App):
         self.timeuntil = toga.Label(f"", style=Pack(font_size=12, text_align="left"))
         self.button = toga.Button(f"Settings", on_press=self.show_menu, width=120, style=Pack(margin=20))
         self.padlabel = toga.Label("", style=Pack(font_size=12, text_align="left"))
-        self.tomorrowsagenda = toga.Label("Tomorrow's Agenda:", style=Pack(font_size=12, text_align="left"))
+        if day_over:
+            self.tomorrowsagenda = toga.Label("Tomorrow's Agenda:", style=Pack(font_size=12, text_align="left"))
+        else:
+            self.tomorrowsagenda = toga.Label("Today's Agenda:", style=Pack(font_size=12, text_align="left"))
+        self.notificationswitch = toga.Switch("Enable notifications (iPad Only)",  value=False,  on_change=self.on_basic_toggle)
+        self.image = toga.Image("jdhs.png")
+        self.image_view = toga.ImageView(self.image, style=Pack(width=800, height=600))
         self.column_1_box = toga.Box(children=[self.timelabel, self.timeuntil, self.padlabel, self.tomorrowsagenda, self.block1label, self.block2label, self.block3label, self.lunch1label, self.lunch2label, self.lunch3label, self.block5label, self.block6label, self.button],  style=Pack(direction="column", margin=0))
-        self.column_2_box = toga.Box(children=[], style=Pack(direction="column", margin=0))
+        self.column_2_box = toga.Box(children=[self.image_view], style=Pack(direction="column", margin=0))
 
         self.main_box = toga.Box(
             children=[
@@ -345,7 +408,7 @@ class HelloWorld(toga.App):
 
         self.backbutton = toga.Button("Back", on_press=self.go_back, width=120, style=Pack(margin=20))
         self.menu_column_1 = toga.Box(children=[self.period1label, self.period2label, self.period3label, self.period4label, self.period5label, self.period6label, self.period7label, self.period8label, self.lunchadaylabel, self.lunchbdaylabel, self.lunchcdaylabel, self.lunchddaylabel, self.backbutton],  style=Pack(direction="column", margin=0))
-        self.menu_column_2 = toga.Box(children=[self.period1button, self.period2button, self.period3button, self.period4button, self.period5button, self.period6button, self.period7button, self.period8button, self.lunchadaybutton, self.lunchbdaybutton, self.lunchcdaybutton, self.lunchddaybutton], style=Pack(direction="column", margin=0))
+        self.menu_column_2 = toga.Box(children=[self.period1button, self.period2button, self.period3button, self.period4button, self.period5button, self.period6button, self.period7button, self.period8button, self.lunchadaybutton, self.lunchbdaybutton, self.lunchcdaybutton, self.lunchddaybutton, self.notificationswitch], style=Pack(direction="column", margin=0))
         self.changetext = toga.TextInput(placeholder="Enter what you want to change it to...", width=360, style=Pack(direction="column", margin=0))
         self.submitbutton = toga.Button("Submit", on_press=self.submit_textbox, width=120, style=Pack())
         self.backbutton2 = toga.Button("Back", on_press=self.go_back_scheduleset, width=120, style=Pack())
@@ -366,6 +429,9 @@ class HelloWorld(toga.App):
     def show_menu(self, btn):
         self.main_window.content = self.menu_box
 
+    def test_notification(self, btn):
+        if toga.platform.current_platform == "iOS":
+            ios_notification(title="Testing", body="testing", delay_seconds=2)
     def go_back(self, btn):
         self.main_window.content = self.main_box
 
@@ -439,7 +505,7 @@ class HelloWorld(toga.App):
             schedule[11] = inputted_text
             self.update_main_schedule_text()
 
-        with open(app_dir / 'schedule.txt', 'w') as file:
+        with open('schedule.txt', 'w') as file:
             for item in schedule:
                 file.write(f"{item}\n")
 
@@ -531,8 +597,12 @@ class HelloWorld(toga.App):
         self.lunchcdaylabel.text = f"C Day Lunch: {schedule[10]}"
         self.lunchddaylabel.text = f"D Day Lunch: {schedule[11]}"
 
+    def on_basic_toggle(self, widget):
+        global notifications_enabled
+        notifications_enabled = widget.value
+
 def main():
-    return HelloWorld("casscheduling 2", "org.beeware.casscheduling2")
+    return HelloWorld("jdscheduler", "org.beeware.jdscheduler")
 
 if __name__ == "__main__":
     main().main_loop()
