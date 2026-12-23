@@ -237,6 +237,8 @@ if toga.platform.current_platform == "iOS":
         center.addNotificationRequest(request, withCompletionHandler=block_handler)
 
 def update_time_button(window, tlabel, fblabel):
+    global notification_sent
+    
     while True:
         now = datetime.now()
         readable = now.strftime("%I:%M:%S %p")
