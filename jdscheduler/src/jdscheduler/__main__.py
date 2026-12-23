@@ -224,7 +224,7 @@ if toga.platform.current_platform == "iOS":
         content = UNMutableNotificationContent.alloc().init()
         content.title = title
         content.body = body
-        content.sound = UNNotificationSound.defaultSound()
+        content.sound = UNNotificationSound.defaultSound
 
         trigger = UNTimeIntervalNotificationTrigger.triggerWithTimeInterval(delay_seconds, repeats=False) #declare delay
         request = UNNotificationRequest.requestWithIdentifier("toga-local-notif", content=content, trigger=trigger) #send notification request?
