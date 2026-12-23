@@ -238,7 +238,7 @@ if toga.platform.current_platform == "iOS":
 
 def update_time_button(window, tlabel, fblabel):
     global notification_sent
-    
+
     while True:
         now = datetime.now()
         readable = now.strftime("%I:%M:%S %p")
@@ -407,10 +407,10 @@ class HelloWorld(toga.App):
         self.lunchbdaybutton = toga.Button(f"Modify B Day Lunch", style=Pack(margin=2), width=120, on_press=self.open_set_schedule)
         self.lunchcdaybutton = toga.Button(f"Modify C Day Lunch", style=Pack(margin=2), width=120, on_press=self.open_set_schedule)
         self.lunchddaybutton = toga.Button(f"Modify D Day Lunch", style=Pack(margin=2), width=120, on_press=self.open_set_schedule)
-
+        self.testbutton = toga.Button(f"Test notification", style=Pack(margin=2), width=120, on_press=self.test_notification)
         self.backbutton = toga.Button("Back", on_press=self.go_back, width=120, style=Pack(margin=20))
         self.menu_column_1 = toga.Box(children=[self.period1label, self.period2label, self.period3label, self.period4label, self.period5label, self.period6label, self.period7label, self.period8label, self.lunchadaylabel, self.lunchbdaylabel, self.lunchcdaylabel, self.lunchddaylabel, self.backbutton],  style=Pack(direction="column", margin=0))
-        self.menu_column_2 = toga.Box(children=[self.period1button, self.period2button, self.period3button, self.period4button, self.period5button, self.period6button, self.period7button, self.period8button, self.lunchadaybutton, self.lunchbdaybutton, self.lunchcdaybutton, self.lunchddaybutton, self.notificationswitch], style=Pack(direction="column", margin=0))
+        self.menu_column_2 = toga.Box(children=[self.period1button, self.period2button, self.period3button, self.period4button, self.period5button, self.period6button, self.period7button, self.period8button, self.lunchadaybutton, self.lunchbdaybutton, self.lunchcdaybutton, self.lunchddaybutton, self.notificationswitch, self.testbutton], style=Pack(direction="column", margin=0))
         self.changetext = toga.TextInput(placeholder="Enter what you want to change it to...", width=360, style=Pack(direction="column", margin=0))
         self.submitbutton = toga.Button("Submit", on_press=self.submit_textbox, width=120, style=Pack())
         self.backbutton2 = toga.Button("Back", on_press=self.go_back_scheduleset, width=120, style=Pack())
