@@ -59,8 +59,38 @@ class ScheduleBuilder:
                 elif "L1" not in self.times[i][2] and "L2" not in self.times[i][2] and "L3" not in self.times[i][2]:
                     return [self.times[i], f"{timedelta(seconds=returnSecondsAt(self.times[i][1])-returnSecondsAt(now.strftime("%H:%M:%S")))}", False]
 
-#self.times = ["7:40", "8:38", "8:47", "9:45", "9:49", "10:47", "10:51", "11:23", "11:27", "11:55", "11:57", "12:27", "12:31", "13:29", "13:33", "14:31"]
-lateopening = ["L", ["9:40", "10:14", "10:18", "10:52", "10:56", "11:31", "11:35", "12:05", "12:09", "12:39", "12:43", "13:13", "13:17", "13:52", "13:56", "14:31"]]
+lateopening = [["9:40", "10:14", "Block 1"], 
+               ["10:14", "10:18", "Passing Period"], 
+               ["10:18", "10:52", "Block 2"], 
+               ["10:52", "10:56", "Passing Period"], 
+               ["10:56", "11:31", "Block 3"], 
+               ["11:31", "11:35", "Passing Period"], 
+               ["11:35", "12:05", "L2-1 Block 4"],
+               ["11:35", "12:39", "L3 Block 4"],
+               ["11:35", "12:05", "Lunch 1"],
+               ["12:05", "12:09", "Lunch Passing Period"], 
+               ["12:09", "13:13", "L1 Block 4"], 
+               ["12:09", "12:39", "Lunch 2"], 
+               ["12:39", "12:43", "Lunch Passing Period"],
+               ["12:43", "13:13", "L2-2 Block 4"],
+               ["12:43", "13:13", "Lunch 3"],
+               ["13:13", "13:17", "Passing Period"],
+               ["13:17", "13:52", "Block 5"],
+               ["13:52", "13:56", "Passing Period"],
+               ["13:56", "14:31", "Block 6"]]
+
+earlydismissal = [["7:40", "8:21", "Block 1"], 
+                  ["8:21", "8:26", "Announcements"], 
+                  ["8:26", "8:30", "Passing Period"], 
+                  ["8:30", "9:12", "Block 2"], 
+                  ["9:12", "9:16", "Passing Period"], 
+                  ["9:16", "9:58", "Block 3"], 
+                  ["9:58", "10:02", "Passing Period"], 
+                  ["10:02", "10:44", "Block 4"], 
+                  ["10:44", "10:48", "Passing Period"],
+                  ["10:48", "11:30", "Block 5"],
+                  ["11:30", "11:34", "Passing Period"],
+                  ["11:34", "12:16", "Block 6"]]
 
 now = datetime.now()
 readable = now.strftime("%I:%M:%S %p")
@@ -98,7 +128,7 @@ def findNextDayOff(dy, dyo):
 def findNextDayNotOff(dy, dyo):
     i = 1
     initial = dy.strip()
-    if dy not in daysoff:
+    if dy in daysoff:
         dy = addDay(dy, i)
         i += 1
         while dy in dyo:
@@ -127,6 +157,7 @@ def returnSecondsSince(ctime):
     return seconds-seconds2
 
 def iterateDays(start, startingdayletter, targetdate, dyo):
+    now = datetime.now()
     readable_current_date = now.strftime("%m/%d/%Y")
 
     while datetime.strptime(start, "%m/%d/%Y") < datetime.strptime(targetdate, "%m/%d/%Y"):
@@ -156,6 +187,7 @@ notification_sent = False
 if ((seconds_elapsed > 52260 or seconds_elapsed < 27600) and readable_current_date not in daysoff) or datetime.strptime(day[1], "%m/%d/%Y") < datetime.strptime(readable_current_date, "%m/%d/%Y"):
     day_over = True
     #works if its the day before the day off,  does not work otherwise.  will fix later
+    print(day[1], daylettertoset, findNextDayNotOff(readable_current_date, daysoff))
     updated_schedule = iterateDays(day[1], daylettertoset, findNextDayNotOff(readable_current_date, daysoff), daysoff)
 
     with open(base_dir / 'daydate.txt', 'w') as f:
