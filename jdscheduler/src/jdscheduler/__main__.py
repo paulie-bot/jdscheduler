@@ -41,9 +41,10 @@ class ScheduleBuilder:
                       ["13:33", "14:31", "Block 6"]]
 
         self.properties = "L"
-
-    def changeTimes(self, t):
+        self.name = "Regular Schedule"
+    def changeTimes(self, t, name):
         self.times = t
+        self.name = name
 
     def getCurrentPeriod(self, lunch="1"):
         texttoset = ""
@@ -58,6 +59,27 @@ class ScheduleBuilder:
                     return [self.times[i], f"{timedelta(seconds=returnSecondsAt(self.times[i][1])-returnSecondsAt(now.strftime("%H:%M:%S")))}", True]
                 elif "L1" not in self.times[i][2] and "L2" not in self.times[i][2] and "L3" not in self.times[i][2]:
                     return [self.times[i], f"{timedelta(seconds=returnSecondsAt(self.times[i][1])-returnSecondsAt(now.strftime("%H:%M:%S")))}", False]
+
+regular = [["7:40", "8:38", "Block 1"], 
+           ["8:38", "8:43", "Announcements"], 
+           ["8:43", "8:47", "Passing Period"], 
+           ["8:47", "9:45", "Block 2"], 
+           ["9:45", "9:49", "Passing Period"], 
+           ["9:49", "10:47", "Block 3"], 
+           ["10:47", "10:51", "Passing Period"], 
+           ["10:47", "11:23", "L2-1 Block 4"],
+           ["10:47", "11:55", "L3 Block 4"],
+           ["10:51", "11:23", "Lunch 1"],
+           ["11:23", "11:27", "Lunch Passing Period"], 
+           ["11:27", "12:27", "L1 Block 4"], 
+           ["11:27", "11:55", "Lunch 2"], 
+           ["11:55", "11:59", "Lunch Passing Period"],
+           ["11:59", "12:27", "L2-2 Block 4"],
+           ["11:59", "12:27", "Lunch 3"],
+           ["12:27", "12:31", "Passing Period"],
+           ["12:31", "13:29", "Block 5"],
+           ["13:29", "13:33", "Passing Period"],
+           ["13:33", "14:31", "Block 6"]]
 
 lateopening = [["9:40", "10:14", "Block 1"], 
                ["10:14", "10:18", "Passing Period"], 
@@ -279,7 +301,6 @@ def update_time_button(window, tlabel, fblabel):
         elapsed = now - midnight
         seconds_elapsed = elapsed.total_seconds()
         update_text = ""
-
         #f"Time until first bell (7:40am) : {timedelta(seconds=int(((returnSecondsAt(24, 0, 0)*daysUntil(day[1])) - seconds_elapsed)+returnSecondsAt(7, 40, 0)))}"
         window.loop.call_soon_threadsafe(setattr, tlabel, "text", f"Time: {readable}")
         if day_over:
@@ -430,6 +451,21 @@ class HelloWorld(toga.App):
         self.lunchcdaylabel = toga.Label(f"C Day Lunch: {schedule[10]}", style=Pack(font_size=12, text_align="left"))
         self.lunchddaylabel = toga.Label(f"D Day Lunch: {schedule[11]}", style=Pack(font_size=12, text_align="left"))
 
+        
+        self.menu_column_1 = toga.Box(children=[self.period1label, 
+                                                self.period2label, 
+                                                self.period3label, 
+                                                self.period4label, 
+                                                self.period5label, 
+                                                self.period6label, 
+                                                self.period7label, 
+                                                self.period8label, 
+                                                self.lunchadaylabel, 
+                                                self.lunchbdaylabel, 
+                                                self.lunchcdaylabel, 
+                                                self.lunchddaylabel],  
+                                                style=Pack(direction="column", margin=0))
+
         self.period1button = toga.Button(f"Modify Period 1", style=Pack(margin=2), width=120, on_press=self.open_set_schedule)
         self.period2button = toga.Button(f"Modify Period 2", style=Pack(margin=2), width=120, on_press=self.open_set_schedule)
         self.period3button = toga.Button(f"Modify Period 3", style=Pack(margin=2), width=120, on_press=self.open_set_schedule)
@@ -443,25 +479,71 @@ class HelloWorld(toga.App):
         self.lunchcdaybutton = toga.Button(f"Modify C Day Lunch", style=Pack(margin=2), width=120, on_press=self.open_set_schedule)
         self.lunchddaybutton = toga.Button(f"Modify D Day Lunch", style=Pack(margin=2), width=120, on_press=self.open_set_schedule)
         self.testbutton = toga.Button(f"Test notification", style=Pack(margin=2), width=120, on_press=self.test_notification)
-        self.backbutton = toga.Button("Back", on_press=self.go_back, width=120, style=Pack(margin=20))
-        self.menu_column_1 = toga.Box(children=[self.period1label, self.period2label, self.period3label, self.period4label, self.period5label, self.period6label, self.period7label, self.period8label, self.lunchadaylabel, self.lunchbdaylabel, self.lunchcdaylabel, self.lunchddaylabel, self.backbutton],  style=Pack(direction="column", margin=0))
-        self.menu_column_2 = toga.Box(children=[self.period1button, self.period2button, self.period3button, self.period4button, self.period5button, self.period6button, self.period7button, self.period8button, self.lunchadaybutton, self.lunchbdaybutton, self.lunchcdaybutton, self.lunchddaybutton, self.notificationswitch, self.testbutton], style=Pack(direction="column", margin=0))
-        self.changetext = toga.TextInput(placeholder="Enter what you want to change it to...", width=360, style=Pack(direction="column", margin=0))
-        self.submitbutton = toga.Button("Submit", on_press=self.submit_textbox, width=120, style=Pack())
-        self.backbutton2 = toga.Button("Back", on_press=self.go_back_scheduleset, width=120, style=Pack())
+        self.backbutton = toga.Button("Back", on_press=self.go_back, width=120, style=Pack(margin=2))
+
+        self.menu_column_2 = toga.Box(children=[self.period1button, 
+                                                self.period2button, 
+                                                self.period3button, 
+                                                self.period4button, 
+                                                self.period5button, 
+                                                self.period6button, 
+                                                self.period7button, 
+                                                self.period8button, 
+                                                self.lunchadaybutton, 
+                                                self.lunchbdaybutton, 
+                                                self.lunchcdaybutton, 
+                                                self.lunchddaybutton, 
+                                                self.notificationswitch, 
+                                                self.testbutton, 
+                                                self.backbutton], 
+                                                style=Pack(direction="column", margin=0))
+
+        self.setschedulelabel = toga.Label(f"Set Schedule Time (Currently Selected: {currentschedule.name})", style=Pack(font_size=12, text_align="left", margin=2))
+        self.set_regular_schedule_button = toga.Button("Regular", on_press=self.change_schedule_regular, width=160, style=Pack(margin=2))
+        self.set_late_arrival_schedule_button = toga.Button("Late Arrival", on_press=self.change_schedule_late_arrival, width=160, style=Pack(margin=2))
+        self.create_schedule_button = toga.Button("Create...", on_press=self.open_create_schedule_menu, width=160, style=Pack(margin=2))
+
+        self.menu_column_3 = toga.Box(children=[self.setschedulelabel,
+                                                self.set_regular_schedule_button,
+                                                self.set_late_arrival_schedule_button, 
+                                                self.create_schedule_button], 
+                                                style=Pack(direction="column", margin=0))
+
+        self.changetext = toga.TextInput(placeholder="Enter what you want to change it to...", width=360, style=Pack(direction="column", margin=2))
+        self.submitbutton = toga.Button("Submit", on_press=self.submit_textbox, width=120, style=Pack(margin=2))
+        self.backbutton2 = toga.Button("Back", on_press=self.go_back_scheduleset, width=120, style=Pack(margin=2))
+
         self.set_schedule_box = toga.Box(children=[self.changetext, self.submitbutton, self.backbutton2], style=Pack(direction=COLUMN, margin=15, gap=10))
+
+        self.addbutton = toga.Button("+", on_press=self.append_to_schedulebox, width=20, style=Pack())
+        self.backbutton3 = toga.Button("Back", on_press=self.go_back_scheduleset, width=120, style=Pack())
+
+        self.basebox = toga.Box(children=[toga.TextInput(placeholder="Start Time", width=60, style=Pack(direction="column", margin=2)), 
+                                          toga.TextInput(placeholder="End Time", width=60, style=Pack(direction="column", margin=2)), 
+                                          toga.TextInput(placeholder="Period Name", width=240, style=Pack(direction="column", margin=2)), 
+                                          toga.Button("-", width=20, on_press=lambda btn: self.firstbox.remove(btn.parent))], 
+                                          style=Pack(direction=ROW, margin=2, gap=5))
+
+        self.firstbox = toga.Box(children=[self.basebox], style=Pack(direction=COLUMN, margin=2, gap=10))
+
+        self.create_schedule_menu = toga.Box(children=[self.firstbox, self.addbutton, self.backbutton3], style=Pack(direction=COLUMN, margin=15, gap=10))
+
 
         self.menu_box = toga.Box(
             children=[
                 self.menu_column_1,
                 toga.Divider(direction=Direction.VERTICAL, style=Pack(margin_left=10, margin_right=10)),
                 self.menu_column_2,
+                toga.Divider(direction=Direction.VERTICAL, style=Pack(margin_left=10, margin_right=10)),
+                self.menu_column_3,
             ],
             style=Pack(direction=ROW, margin=15, gap=10),
         )
 
         timedaemon = threading.Thread(target=update_time_button, daemon=True, args=(self, self.timelabel, self.timeuntil,))
         timedaemon.start()
+
+        
 
     def show_menu(self, btn):
         self.main_window.content = self.menu_box
@@ -476,6 +558,24 @@ class HelloWorld(toga.App):
     def go_back_scheduleset(self, btn):
         self.main_window.content = self.menu_box
 
+    def open_create_schedule_menu(self, btn):
+        self.main_window.content = self.create_schedule_menu
+
+    def change_schedule_regular(self, btn):
+        currentschedule.changeTimes(regular, "Regular Schedule")
+        self.update_main_schedule_text()
+
+    def append_to_schedulebox(self, btn):
+        self.firstbox.add(toga.Box(children=[toga.TextInput(placeholder="Start Time", width=60, style=Pack(direction="column", margin=2)), 
+                                             toga.TextInput(placeholder="End Time", width=60, style=Pack(direction="column", margin=2)), 
+                                             toga.TextInput(placeholder="Period Name", width=240, style=Pack(direction="column", margin=2)), 
+                                             toga.Button("-", width=20, on_press=lambda btn: self.firstbox.remove(btn.parent))], 
+                                             style=Pack(direction=ROW, margin=2, gap=5)))
+        self.firstbox.refresh()
+
+    def change_schedule_late_arrival(self, btn):
+        currentschedule.changeTimes(lateopening, "Late Arrival")
+        self.update_main_schedule_text()
     def open_set_schedule(self, btn):
         self.main_window.content = self.set_schedule_box
         if btn.text == "Modify Period 1":
@@ -634,7 +734,7 @@ class HelloWorld(toga.App):
         self.lunchbdaylabel.text = f"B Day Lunch: {schedule[9]}"
         self.lunchcdaylabel.text = f"C Day Lunch: {schedule[10]}"
         self.lunchddaylabel.text = f"D Day Lunch: {schedule[11]}"
-
+        self.setschedulelabel.text = f"Set Schedule Time (Currently Selected: {currentschedule.name})"
     def on_basic_toggle(self, widget):
         global notifications_enabled
         notifications_enabled = widget.value
