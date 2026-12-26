@@ -249,15 +249,65 @@ currentschedule = ScheduleBuilder()
 
 if toga.platform.current_platform == "iOS":
     import ctypes
-    from rubicon.objc import ObjCClass, Block
+    from rubicon.objc import NSObject, ObjCClass, ObjCProtocol, objc_method, Block
+    from rubicon.objc.runtime import load_library
 
-    ctypes.cdll.LoadLibrary("/System/Library/Frameworks/UserNotifications.framework/UserNotifications")
+    load_library("/System/Library/Frameworks/UserNotifications.framework/UserNotifications")
+    load_library("UniformTypeIdentifiers")
 
     UNUserNotificationCenter = ObjCClass("UNUserNotificationCenter")
     UNMutableNotificationContent = ObjCClass("UNMutableNotificationContent")
     UNTimeIntervalNotificationTrigger = ObjCClass("UNTimeIntervalNotificationTrigger")
     UNNotificationRequest = ObjCClass("UNNotificationRequest")
     UNNotificationSound = ObjCClass("UNNotificationSound")
+
+    UIDocumentPickerViewController = ObjCClass("UIDocumentPickerViewController")
+    UTType = ObjCClass("UTType")
+    UIDocumentPickerDelegate = ObjCProtocol("UIDocumentPickerDelegate")
+
+
+    # good god this is terrible
+    class DocumentPickerDelegate(NSObject, protocols=[UIDocumentPickerDelegate]):
+        @objc_method
+        def documentPicker_didPickDocumentsAtURLs_(self, controller, urls) -> None:
+            selected_paths = [Path(str(url.path)) for url in urls]
+            if hasattr(self, "future") and not self.future.done():
+                self.future.set_result(selected_paths)
+
+        @objc_method
+        def documentPickerWasCancelled_(self, controller) -> None:
+            if hasattr(self, "future") and not self.future.done():
+                self.future.set_result([])
+
+    # christ almighty
+    async def ios_open_file_dialog(window: toga.Window, content_types=None) -> list[Path]:
+        if content_types is None:
+            content_types = [UTType.item]
+
+        # 1. Initialize the picker (asCopy=True imports a local copy into your app's sandbox)
+        picker = UIDocumentPickerViewController.alloc().initForOpeningContentTypes(
+            content_types, asCopy=True
+        )
+
+        # 2. Set up the delegate and attach an asyncio Future
+        delegate = DocumentPickerDelegate.alloc().init()
+        delegate.future = asyncio.get_running_loop().create_future()
+        picker.delegate = delegate
+
+        # Keep a strong Python reference to the delegate so garbage collection doesn't
+        # destroy it before the user finishes picking a file
+        window._active_picker_delegate = delegate
+
+        try:
+            # 3. Get the underlying UIViewController from Toga's window implementation and present
+            view_controller = window._impl.native.rootViewController
+            view_controller.presentViewController(picker, animated=True, completion=None)
+
+            # 4. Wait until the user picks a file or cancels
+            return await delegate.future
+        finally:
+            # Clean up the reference once complete
+            window._active_picker_delegate = None
 
     def request_notification_permission():
         center = UNUserNotificationCenter.currentNotificationCenter()
@@ -273,6 +323,7 @@ if toga.platform.current_platform == "iOS":
         # Wrap the Python callback in an Objective-C Block
         block_handler = Block(completion_handler, None, ctypes.c_bool, ctypes.c_void_p)
         center.requestAuthorizationWithOptions(options, completionHandler=block_handler)
+
     def ios_notification(title: str, body: str, delay_seconds: float = 5.0):
         center = UNUserNotificationCenter.currentNotificationCenter()
         content = UNMutableNotificationContent.alloc().init()
@@ -501,11 +552,13 @@ class HelloWorld(toga.App):
         self.setschedulelabel = toga.Label(f"Set Schedule Time (Currently Selected: {currentschedule.name})", style=Pack(font_size=12, text_align="left", margin=2))
         self.set_regular_schedule_button = toga.Button("Regular", on_press=self.change_schedule_regular, width=160, style=Pack(margin=2))
         self.set_late_arrival_schedule_button = toga.Button("Late Arrival", on_press=self.change_schedule_late_arrival, width=160, style=Pack(margin=2))
-        self.create_schedule_button = toga.Button("Create...", on_press=self.open_create_schedule_menu, width=160, style=Pack(margin=2))
+        self.open_custom_button = toga.Button("Open Custom", on_press=self.open_custom_schedule, width=160, style=Pack(margin=2))
+        self.create_schedule_button = toga.Button("Create", on_press=self.open_create_schedule_menu, width=160, style=Pack(margin=2))
 
         self.menu_column_3 = toga.Box(children=[self.setschedulelabel,
                                                 self.set_regular_schedule_button,
                                                 self.set_late_arrival_schedule_button, 
+                                                self.open_custom_button,
                                                 self.create_schedule_button], 
                                                 style=Pack(direction="column", margin=0))
 
@@ -516,7 +569,7 @@ class HelloWorld(toga.App):
         self.set_schedule_box = toga.Box(children=[self.changetext, self.submitbutton, self.backbutton2], style=Pack(direction=COLUMN, margin=15, gap=10))
 
         self.addbutton = toga.Button("+", on_press=self.append_to_schedulebox, width=20, style=Pack())
-        self.backbutton3 = toga.Button("Back", on_press=self.go_back_scheduleset, width=120, style=Pack())
+        self.backbutton3 = toga.Button("Back", on_press=self.go_back_scheduleset, width=120, style=Pack(margin=2))
 
         self.basebox = toga.Box(children=[toga.TextInput(placeholder="Start Time", width=60, style=Pack(direction="column", margin=2)), 
                                           toga.TextInput(placeholder="End Time", width=60, style=Pack(direction="column", margin=2)), 
@@ -526,7 +579,12 @@ class HelloWorld(toga.App):
 
         self.firstbox = toga.Box(children=[self.basebox], style=Pack(direction=COLUMN, margin=2, gap=10))
 
-        self.create_schedule_menu = toga.Box(children=[self.firstbox, self.addbutton, self.backbutton3], style=Pack(direction=COLUMN, margin=15, gap=10))
+        self.create_schedule_menu = toga.Box(children=[self.firstbox, 
+                                                       self.addbutton, 
+                                                       toga.Box(children=[toga.Button("Submit", width=60, on_press=self.write_schedule, style=Pack(margin=2)), 
+                                                                          self.backbutton3, 
+                                                                          toga.TextInput(placeholder="Enter Schedule Name...", width=240, style=Pack(direction="column", margin=2))])], 
+                                            style=Pack(direction=COLUMN, margin=15, gap=10))
 
 
         self.menu_box = toga.Box(
@@ -735,10 +793,55 @@ class HelloWorld(toga.App):
         self.lunchcdaylabel.text = f"C Day Lunch: {schedule[10]}"
         self.lunchddaylabel.text = f"D Day Lunch: {schedule[11]}"
         self.setschedulelabel.text = f"Set Schedule Time (Currently Selected: {currentschedule.name})"
+
     def on_basic_toggle(self, widget):
         global notifications_enabled
         notifications_enabled = widget.value
 
+    def write_schedule(self, widget):
+        scheduletowrite = []
+        blocks = self.firstbox.children
+
+        with open(base_dir / f"{self.create_schedule_menu.children[2].children[2].value}.jdschedulerschedule", 'w') as file: 
+            for i in range(len(blocks)):
+                if len(blocks[i].children) > 0:
+                    if any(isinstance(child, toga.TextInput) for child in blocks[i].children):
+                        scheduletowrite.append([])
+                        file.write(f"{blocks[i].children[0].value}\n")
+                        file.write(f"{blocks[i].children[1].value}\n")
+                        file.write(f"{blocks[i].children[2].value}\n")
+
+    async def open_custom_schedule(self, widget):
+        if toga.platform.current_platform == "iOS":
+            paths = await ios_open_file_dialog(self.main_window, content_types=[UTType.plainText, UTType.commaSeparatedText],)
+            if paths:
+                self.label.text = f"Opened: {paths[0].name}"
+                content = paths[0].read_text(encoding="utf-8")
+                print(content)
+            else:
+                print("Picker canceled")
+        else:
+            path = await self.main_window.dialog(toga.OpenFileDialog("Open File"))
+            if path:
+                with open(path.name, 'r') as file:
+                    scheduletoset = [[]]
+                    lines = file.readlines()
+
+                    i = 0
+                    j = 0
+                    for item in lines:
+                        if i <= 2:
+                            scheduletoset[j].append(item.strip("\n"))
+                            i += 1
+                        else:
+                            i = 0
+                            j += 1
+                            scheduletoset.append([])
+                            scheduletoset[j].append(item.strip("\n"))
+                            i += 1
+
+                    currentschedule.changeTimes(scheduletoset, str(path.name).split(".")[0])
+                    self.update_main_schedule_text()
 def main():
     return HelloWorld("jdscheduler", "org.beeware.jdscheduler")
 
