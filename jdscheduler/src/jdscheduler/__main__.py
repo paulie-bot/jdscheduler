@@ -355,7 +355,7 @@ def update_time_button(window, tlabel, fblabel):
         #f"Time until first bell (7:40am) : {timedelta(seconds=int(((returnSecondsAt(24, 0, 0)*daysUntil(day[1])) - seconds_elapsed)+returnSecondsAt(7, 40, 0)))}"
         window.loop.call_soon_threadsafe(setattr, tlabel, "text", f"Time: {readable}")
         if day_over:
-            update_text = f"Time until first bell (7:40am): {timedelta(seconds=int(((returnSecondsAt("24:00")*daysUntil(day[1])) - seconds_elapsed)+returnSecondsAt("7:40")))}"
+            update_text = f"Time until first bell (7:40am): {timedelta(seconds=int(((returnSecondsAt("24:00")*daysUntil(day[1])) - seconds_elapsed)+returnSecondsAt(currentschedule.times[0][0])))}"
         else:
             if day[0] == "A":
                 texttoupdate = currentschedule.getCurrentPeriod(lunch=schedule[8])
@@ -816,7 +816,23 @@ class HelloWorld(toga.App):
             paths = await ios_open_file_dialog(self.main_window, content_types=[UTType.plainText, UTType.commaSeparatedText],)
             if paths:
                 self.label.text = f"Opened: {paths[0].name}"
-                content = paths[0].read_text(encoding="utf-8")
+                with open(paths[0].name, 'r') as file:
+                    scheduletoset = [[]]
+                    lines = file.readlines()
+                    i = 0
+                    j = 0
+                    for item in lines:
+                        if i <= 2:
+                            scheduletoset[j].append(item.strip("\n"))
+                            i += 1
+                        else:
+                            i = 0
+                            j += 1
+                            scheduletoset.append([])
+                            scheduletoset[j].append(item.strip("\n"))
+                            i += 1
+
+                    currentschedule.changeTimes(scheduletoset, str(paths[0].name).split(".")[0])
                 print(content)
             else:
                 print("Picker canceled")
