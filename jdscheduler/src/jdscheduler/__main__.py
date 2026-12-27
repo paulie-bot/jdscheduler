@@ -813,7 +813,7 @@ class HelloWorld(toga.App):
 
     async def open_custom_schedule(self, widget):
         if toga.platform.current_platform == "iOS":
-            paths = await ios_open_file_dialog(self.main_window, content_types=[UTType.plainText, UTType.commaSeparatedText],)
+            paths = await ios_open_file_dialog(self.main_window, content_types=[UTType.typeWithIdentifier_("public.plain-text"), UTType.typeWithIdentifier_("public.comma-separated-values")],)
             if paths:
                 self.label.text = f"Opened: {paths[0].name}"
                 with open(paths[0].name, 'r') as file:
