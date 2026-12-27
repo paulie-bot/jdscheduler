@@ -857,7 +857,7 @@ class HelloWorld(toga.App):
         if toga.platform.current_platform == "iOS":
             paths = await openFile(self.main_window, content_types=[plain_text, csv_type],)
             if paths:
-                self.label.text = f"Opened: {paths[0].name}"
+                print(f"Opened: {paths[0].name}")
                 with open(paths[0].name, 'r') as file:
                     scheduletoset = [[]]
                     lines = file.readlines()
