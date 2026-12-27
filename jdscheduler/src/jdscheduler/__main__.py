@@ -250,7 +250,7 @@ currentschedule = ScheduleBuilder()
 
 if toga.platform.current_platform == "iOS":
     import ctypes
-    from rubicon.objc import NSObject, ObjCClass, ObjCProtocol, objc_method, Block
+    from rubicon.objc import NSObject, ObjCClass, ObjCProtocol, objc_method, Block, ObjCInstance
     from rubicon.objc.runtime import load_library
 
     load_library("/System/Library/Frameworks/UserNotifications.framework/UserNotifications")
