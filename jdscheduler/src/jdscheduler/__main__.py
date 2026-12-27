@@ -8,6 +8,7 @@ from datetime import *
 import time
 import threading
 from pathlib import Path
+import ctypes
 
 base_dir = Path(__file__).resolve().parent
 
@@ -265,6 +266,8 @@ if toga.platform.current_platform == "iOS":
     UTType = ObjCClass("UTType")
     UIDocumentPickerDelegate = ObjCProtocol("UIDocumentPickerDelegate")
 
+    plain_text = ObjCInstance(ctypes.c_void_p.in_dll(uti_lib, "UTTypePlainText"))
+    csv_type = ObjCInstance(ctypes.c_void_p.in_dll(uti_lib, "UTTypeCommaSeparatedText"))
 
     # good god this is terrible
     class DocumentPickerDelegate(NSObject, protocols=[UIDocumentPickerDelegate]):
@@ -813,7 +816,7 @@ class HelloWorld(toga.App):
 
     async def open_custom_schedule(self, widget):
         if toga.platform.current_platform == "iOS":
-            paths = await ios_open_file_dialog(self.main_window, content_types=[UTType.typeWithIdentifier_("public.plain-text"), UTType.typeWithIdentifier_("public.comma-separated-values")],)
+            paths = await ios_open_file_dialog(self.main_window, content_types=[plain_text, csv_type],)
             if paths:
                 self.label.text = f"Opened: {paths[0].name}"
                 with open(paths[0].name, 'r') as file:
