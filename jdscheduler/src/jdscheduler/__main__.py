@@ -858,7 +858,7 @@ class HelloWorld(toga.App):
             paths = await openFile(self.main_window, content_types=[plain_text, csv_type],)
             if paths:
                 print(f"Opened: {paths[0].name}")
-                with open(paths[0].name, 'r') as file:
+                with open(base_dir / paths[0].name, 'r') as file:
                     scheduletoset = [[]]
                     lines = file.readlines()
                     i = 0
@@ -881,7 +881,7 @@ class HelloWorld(toga.App):
         else:
             path = await self.main_window.dialog(toga.OpenFileDialog("Open File"))
             if path:
-                with open(path.name, 'r') as file:
+                with open(base_dir / path.name, 'r') as file:
                     scheduletoset = [[]]
                     lines = file.readlines()
 
