@@ -254,7 +254,7 @@ if toga.platform.current_platform == "iOS":
     from rubicon.objc.runtime import load_library
 
     load_library("/System/Library/Frameworks/UserNotifications.framework/UserNotifications")
-    load_library("UniformTypeIdentifiers")
+    uti_lib = load_library("UniformTypeIdentifiers")
 
     UNUserNotificationCenter = ObjCClass("UNUserNotificationCenter")
     UNMutableNotificationContent = ObjCClass("UNMutableNotificationContent")
