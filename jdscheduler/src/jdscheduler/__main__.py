@@ -874,8 +874,9 @@ class HelloWorld(toga.App):
                             scheduletoset[j].append(item.strip("\n"))
                             i += 1
 
-                    currentschedule.changeTimes(scheduletoset, str(pths[0].name).split(".")[0])
+                    currentschedule.changeTimes(scheduletoset, str(paths[0].name).split(".")[0])
                 print(currentschedule.times)
+                self.update_main_schedule_text()
             else:
                 print("Picker canceled")
         else:
