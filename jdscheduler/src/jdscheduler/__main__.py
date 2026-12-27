@@ -428,7 +428,7 @@ def update_time_button(window, tlabel, fblabel):
 class HelloWorld(toga.App):
     def startup(self):
         if toga.platform.current_platform == "iOS":
-            request_notification_permission()
+            requestNotificationPermissions()
 
         self.scheduletext = ""
         self.daylabel = toga.Label(f"Current day: {day[0]}")
