@@ -9,6 +9,7 @@ import time
 import threading
 from pathlib import Path
 import ctypes
+import asyncio
 
 base_dir = Path(__file__).resolve().parent
 
