@@ -857,8 +857,8 @@ class HelloWorld(toga.App):
         if toga.platform.current_platform == "iOS":
             paths = await openFile(self.main_window, content_types=[plain_text, csv_type],)
             if paths:
-                print(f"Opened: {paths[0].name}")
-                with open(paths[0].name, 'r') as file:
+                print(f"Opened: {paths[0]}")
+                with open(paths[0], 'r') as file:
                     scheduletoset = [[]]
                     lines = file.readlines()
                     i = 0
@@ -874,7 +874,7 @@ class HelloWorld(toga.App):
                             scheduletoset[j].append(item.strip("\n"))
                             i += 1
 
-                    currentschedule.changeTimes(scheduletoset, str(paths[0].name).split(".")[0])
+                    currentschedule.changeTimes(scheduletoset, str(pths[0].name).split(".")[0])
                 print(currentschedule.times)
             else:
                 print("Picker canceled")
