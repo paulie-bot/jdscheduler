@@ -410,7 +410,7 @@ def update_time_button(window, tlabel, fblabel):
             print(texttoupdate)
 
             if toga.platform.current_platform == "iOS" and datetime.strptime("00:05:00", "%H:%M:%S") > datetime.strptime(texttoupdate[1], "%H:%M:%S") and notification_sent == False and "Passing Period" not in texttoupdate[0][2]:
-                ios_notification(title="Next Class Starting Soon", body="", delay_seconds=0.1)
+                sendNotification(title="Next Class Starting Soon", body="", delay_seconds=0.1)
                 notification_sent = True
 
             try:
@@ -650,7 +650,7 @@ class HelloWorld(toga.App):
 
     def test_notification(self, btn):
         if toga.platform.current_platform == "iOS":
-            ios_notification(title="Testing", body="testing", delay_seconds=5.0)
+            sendNotification(title="Testing", body="testing", delay_seconds=5.0)
 
     def go_back(self, btn):
         self.main_window.content = self.main_box
@@ -855,7 +855,7 @@ class HelloWorld(toga.App):
 
     async def open_custom_schedule(self, widget):
         if toga.platform.current_platform == "iOS":
-            paths = await ios_open_file_dialog(self.main_window, content_types=[plain_text, csv_type],)
+            paths = await openFile(self.main_window, content_types=[plain_text, csv_type],)
             if paths:
                 self.label.text = f"Opened: {paths[0].name}"
                 with open(paths[0].name, 'r') as file:
