@@ -144,14 +144,14 @@ def parseSchedule(path):
         if lines[0] != "|* jdscheduler\n":
             return [[], ""]
         i = 0
-        name = ""
+        schedulename = ""
 
         for item in lines:
             if item.startswith("T: "):
                 scheduletoset.append([])
-                t1 = item.strip("T: ").split("-")[0]
-                t2 = item.strip("T: ").split("-")[1].split("/")[0]
-                name = item.split("/")[1]
+                t1 = item.strip("T: ").split("-")[0].strip("\n")
+                t2 = item.strip("T: ").split("-")[1].split("/")[0].strip("\n")
+                name = item.split("/")[1].strip("\n")
 
                 scheduletoset[i].append(t1)
                 scheduletoset[i].append(t2)
@@ -159,7 +159,7 @@ def parseSchedule(path):
 
                 i += 1
             elif item.startswith("ID: "):
-                name = item.strip("ID: ")
+                schedulename = item.strip("ID: ")
 
         print([scheduletoset, name])
         return [scheduletoset, name]
