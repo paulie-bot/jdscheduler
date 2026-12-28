@@ -247,6 +247,7 @@ def updatelbl(lbl, text):
         lbl.window.content.refresh()
     except:
         pass
+
 currentschedule = ScheduleBuilder()
 
 if toga.platform.current_platform == "iOS":
@@ -374,7 +375,6 @@ if toga.platform.current_platform == "iOS":
         window._impl.native.rootViewController.presentViewController_animated_completion_(
             picker, True, None
         )
-
         try:
             return await future
         finally:
@@ -431,7 +431,10 @@ class HelloWorld(toga.App):
             requestNotificationPermissions()
 
         self.scheduletext = ""
-        self.daylabel = toga.Label(f"Current day: {day[0]}")
+        if day_over:
+            self.daylabel = toga.Label(f"Next day: {day[0]}")
+        else:
+            self.daylabel = toga.Label(f"Today: {day[0]}")
         if day[0] == "A":
             self.block1label = toga.Label(f"Block 1: {schedule[a_day_schedule[0]-1]}", style=Pack(font_size=10, text_align="left"))
             self.block2label = toga.Label(f"Block 2: {schedule[a_day_schedule[1]-1]}", style=Pack(font_size=10, text_align="left"))
@@ -613,8 +616,8 @@ class HelloWorld(toga.App):
         self.addbutton = toga.Button("+", on_press=self.append_to_schedulebox, width=20, style=Pack())
         self.backbutton3 = toga.Button("Back", on_press=self.go_back_scheduleset, width=120, style=Pack(margin=2))
 
-        self.basebox = toga.Box(children=[toga.TextInput(placeholder="Start Time", width=60, style=Pack(direction="column", margin=2)), 
-                                          toga.TextInput(placeholder="End Time", width=60, style=Pack(direction="column", margin=2)), 
+        self.basebox = toga.Box(children=[toga.NumberInput(width=40, min=0, max=23, step=1, value=14, style=Pack(direction="column", margin=2)),
+                                          toga.NumberInput(width=60, min=0, max=59, step=1, value=31, style=Pack(direction="column", margin=2)),
                                           toga.TextInput(placeholder="Period Name", width=240, style=Pack(direction="column", margin=2)), 
                                           toga.Button("-", width=20, on_press=lambda btn: self.firstbox.remove(btn.parent))], 
                                           style=Pack(direction=ROW, margin=2, gap=5))
@@ -666,8 +669,8 @@ class HelloWorld(toga.App):
         self.update_main_schedule_text()
 
     def append_to_schedulebox(self, btn):
-        self.firstbox.add(toga.Box(children=[toga.TextInput(placeholder="Start Time", width=60, style=Pack(direction="column", margin=2)), 
-                                             toga.TextInput(placeholder="End Time", width=60, style=Pack(direction="column", margin=2)), 
+        self.firstbox.add(toga.Box(children=[toga.NumberInput(width=40, min=0, max=23, step=1, value=14, style=Pack(direction="column", margin=2)),
+                                             toga.NumberInput(width=60, min=0, max=59, step=1, value=31, style=Pack(direction="column", margin=2)),
                                              toga.TextInput(placeholder="Period Name", width=240, style=Pack(direction="column", margin=2)), 
                                              toga.Button("-", width=20, on_press=lambda btn: self.firstbox.remove(btn.parent))], 
                                              style=Pack(direction=ROW, margin=2, gap=5)))
@@ -840,18 +843,30 @@ class HelloWorld(toga.App):
         global notifications_enabled
         notifications_enabled = widget.value
 
-    def write_schedule(self, widget):
+    async def write_schedule(self, widget):
         scheduletowrite = []
         blocks = self.firstbox.children
 
-        with open(base_dir / f"{self.create_schedule_menu.children[2].children[2].value}.jdschedulerschedule", 'w') as file: 
+        if toga.platform.current_platform == 'iOS':
+            writestr = ""
             for i in range(len(blocks)):
                 if len(blocks[i].children) > 0:
                     if any(isinstance(child, toga.TextInput) for child in blocks[i].children):
-                        scheduletowrite.append([])
-                        file.write(f"{blocks[i].children[0].value}\n")
-                        file.write(f"{blocks[i].children[1].value}\n")
-                        file.write(f"{blocks[i].children[2].value}\n")
+                        writestr = writestr + f"{blocks[i].children[0].value}\n"
+                        writestr = writestr + f"{blocks[i].children[1].value}\n"
+                        writestr = writestr + f"{blocks[i].children[2].value}\n"
+
+            save_path = await saveFile(self.main_window, filename=f"{self.create_schedule_menu.children[2].children[2].value}.jdschedulerschedule", content=writestr)
+
+        else:
+            with open(base_dir / f"{self.create_schedule_menu.children[2].children[2].value}.jdschedulerschedule", 'w') as file: 
+                for i in range(len(blocks)):
+                    if len(blocks[i].children) > 0:
+                        if any(isinstance(child, toga.TextInput) for child in blocks[i].children):
+                            scheduletowrite.append([])
+                            file.write(f"{blocks[i].children[0].value}\n")
+                            file.write(f"{blocks[i].children[1].value}\n")
+                            file.write(f"{blocks[i].children[2].value}\n")
 
     async def open_custom_schedule(self, widget):
         if toga.platform.current_platform == "iOS":
@@ -878,7 +893,7 @@ class HelloWorld(toga.App):
                 print(currentschedule.times)
                 self.update_main_schedule_text()
             else:
-                print("Picker canceled")
+                pass
         else:
             path = await self.main_window.dialog(toga.OpenFileDialog("Open File"))
             if path:
