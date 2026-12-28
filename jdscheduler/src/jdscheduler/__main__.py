@@ -861,9 +861,9 @@ class HelloWorld(toga.App):
             for i in range(len(blocks)):
                 if len(blocks[i].children) > 0:
                     if any(isinstance(child, toga.TextInput) for child in blocks[i].children):
-                        writestr = writestr + f"{blocks[i].children[0].value}\n"
-                        writestr = writestr + f"{blocks[i].children[1].value}\n"
-                        writestr = writestr + f"{blocks[i].children[2].value}\n"
+                        writestr = writestr + f"{blocks[i].children[1].value}:{blocks[i].children[2].value}\n"
+                        writestr = writestr + f"{blocks[i].children[4].value}:{str(blocks[i].children[5].value).ljust(2, "0")}\n"
+                        writestr = writestr + f"{blocks[i].children[6].value}\n"
 
             save_path = await saveFile(self.main_window, filename=f"{self.create_schedule_menu.children[2].children[2].value}.jdschedulerschedule", content=writestr)
 
