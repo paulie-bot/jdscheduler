@@ -272,7 +272,7 @@ if toga.platform.current_platform == "iOS":
 
     plain_text = ObjCInstance(ctypes.c_void_p.in_dll(uti_lib, "UTTypePlainText"))
     csv_type = ObjCInstance(ctypes.c_void_p.in_dll(uti_lib, "UTTypeCommaSeparatedText"))
-    jdscheduler_type = UTType.typeWithFilenameExtension("jdscheduler", conformingToType=plain_text)
+    jdscheduler_type = UTType.typeWithFilenameExtension("jdschedulerschedule", conformingToType=plain_text)
 
     # good god this is terrible
     class DocumentPickerDelegate(NSObject, protocols=[UIDocumentPickerDelegate]):
