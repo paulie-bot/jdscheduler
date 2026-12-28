@@ -131,6 +131,39 @@ with open(base_dir / 'daystoignore.jdschedulerdata', 'r') as file:
     for i in range(len(daysoff)):
         daysoff[i] = daysoff[i].strip("\n")
 
+def parseSchedule(path):
+    """
+    |* jdscheduler
+    ID: {name}
+    T: 1431-1500/Weight Room
+    T: 1530-1630/After School Activities
+    """
+    with open(path, 'r') as file:
+        scheduletoset = []
+        lines = file.readlines()
+        if lines[0] != "|* jdscheduler\n":
+            return [[], ""]
+        i = 0
+        name = ""
+
+        for item in lines:
+            if item.startswith("T: "):
+                scheduletoset.append([])
+                t1 = item.strip("T: ").split("-")[0]
+                t2 = item.strip("T: ").split("-")[1].split("/")[0]
+                name = item.split("/")[1]
+
+                scheduletoset[i].append(t1)
+                scheduletoset[i].append(t2)
+                scheduletoset[i].append(name)
+
+                i += 1
+            elif item.startswith("ID: "):
+                name = item.strip("ID: ")
+
+        print([scheduletoset, name])
+        return [scheduletoset, name]
+
 def daysUntil(s):
     i = 0
     currentday = datetime.now().strftime("%m/%d/%Y")
@@ -860,47 +893,34 @@ class HelloWorld(toga.App):
 
         if toga.platform.current_platform == 'iOS':
             writestr = ""
+            writestr = writestr + "|* jdscheduler\n"
+            writestr = writestr + f"ID: {self.create_schedule_menu.children[2].children[2].value}\n"
             for i in range(len(blocks)):
                 if len(blocks[i].children) > 0:
                     if any(isinstance(child, toga.TextInput) for child in blocks[i].children):
-                        writestr = writestr + f"{blocks[i].children[1].value}:{blocks[i].children[2].value}\n"
-                        writestr = writestr + f"{blocks[i].children[4].value}:{str(blocks[i].children[5].value).ljust(2, "0")}\n"
-                        writestr = writestr + f"{blocks[i].children[6].value}\n"
+                        f"T: {blocks[i].children[1].value}:{blocks[i].children[2].value}-{blocks[i].children[4].value}:{str(blocks[i].children[5].value).ljust(2, "0")}/{blocks[i].children[6].value}\n"
 
             save_path = await saveFile(self.main_window, filename=f"{self.create_schedule_menu.children[2].children[2].value}.txt", content=writestr)
 
         else:
             with open(base_dir / f"{self.create_schedule_menu.children[2].children[2].value}.txt", 'w') as file: 
+                file.write("|* jdscheduler\n")
+                file.write(f"ID: {self.create_schedule_menu.children[2].children[2].value}\n")
                 for i in range(len(blocks)):
                     if len(blocks[i].children) > 0:
                         if any(isinstance(child, toga.TextInput) for child in blocks[i].children):
                             scheduletowrite.append([])
-                            file.write(f"{blocks[i].children[1].value}:{blocks[i].children[2].value}\n")
-                            file.write(f"{blocks[i].children[4].value}:{str(blocks[i].children[5].value).ljust(2, "0")}\n")
-                            file.write(f"{blocks[i].children[6].value}\n")
+                            file.write(f"T: {blocks[i].children[1].value}:{blocks[i].children[2].value}-{blocks[i].children[4].value}:{str(blocks[i].children[5].value).ljust(2, "0")}/{blocks[i].children[6].value}\n")
 
     async def open_custom_schedule(self, widget):
         if toga.platform.current_platform == "iOS":
             paths = await openFile(self.main_window, content_types=[plain_text, csv_type],)
             if paths:
                 print(f"Opened: {paths[0]}")
-                with open(paths[0], 'r') as file:
-                    scheduletoset = [[]]
-                    lines = file.readlines()
-                    i = 0
-                    j = 0
-                    for item in lines:
-                        if i <= 2:
-                            scheduletoset[j].append(item.strip("\n"))
-                            i += 1
-                        else:
-                            i = 0
-                            j += 1
-                            scheduletoset.append([])
-                            scheduletoset[j].append(item.strip("\n"))
-                            i += 1
+                scheduletoset = parseSchedule(paths[0])
 
-                    currentschedule.changeTimes(scheduletoset, str(paths[0].name).split(".")[0])
+                currentschedule.changeTimes(scheduletoset[0], scheduletoset[1].split(".")[0])
+
                 print(currentschedule.times)
                 self.update_main_schedule_text()
             else:
@@ -908,25 +928,11 @@ class HelloWorld(toga.App):
         else:
             path = await self.main_window.dialog(toga.OpenFileDialog("Open File"))
             if path:
-                with open(base_dir / path.name, 'r') as file:
-                    scheduletoset = [[]]
-                    lines = file.readlines()
+                scheduletoset = parseSchedule(base_dir / path.name)
 
-                    i = 0
-                    j = 0
-                    for item in lines:
-                        if i <= 2:
-                            scheduletoset[j].append(item.strip("\n"))
-                            i += 1
-                        else:
-                            i = 0
-                            j += 1
-                            scheduletoset.append([])
-                            scheduletoset[j].append(item.strip("\n"))
-                            i += 1
+                currentschedule.changeTimes(scheduletoset[0], scheduletoset[1])
 
-                    currentschedule.changeTimes(scheduletoset, str(path.name).split(".")[0])
-                    self.update_main_schedule_text()
+                self.update_main_schedule_text()
 def main():
     return HelloWorld("jdscheduler", "org.beeware.jdscheduler")
 
