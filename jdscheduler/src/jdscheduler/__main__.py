@@ -10,6 +10,7 @@ import threading
 from pathlib import Path
 import ctypes
 import asyncio
+import tempfile
 
 base_dir = Path(__file__).resolve().parent
 
@@ -616,11 +617,15 @@ class HelloWorld(toga.App):
         self.addbutton = toga.Button("+", on_press=self.append_to_schedulebox, width=20, style=Pack())
         self.backbutton3 = toga.Button("Back", on_press=self.go_back_scheduleset, width=120, style=Pack(margin=2))
 
-        self.basebox = toga.Box(children=[toga.NumberInput(width=40, min=0, max=23, step=1, value=14, style=Pack(direction="column", margin=2)),
-                                          toga.NumberInput(width=60, min=0, max=59, step=1, value=31, style=Pack(direction="column", margin=2)),
-                                          toga.TextInput(placeholder="Period Name", width=240, style=Pack(direction="column", margin=2)), 
-                                          toga.Button("-", width=20, on_press=lambda btn: self.firstbox.remove(btn.parent))], 
-                                          style=Pack(direction=ROW, margin=2, gap=5))
+        self.basebox = toga.Box(children=[toga.Label("Start:", width=45, style=Pack(direction="column", margin=2, font_size=10)),
+                                             toga.NumberInput(width=40, min=0, max=23, step=1, value=14, style=Pack(direction="column", margin=2)),
+                                             toga.NumberInput(width=60, min=0, max=59, step=1, value=31, style=Pack(direction="column", margin=2)),
+                                             toga.Label("End:", width=35, style=Pack(direction="column", margin=2, font_size=10)),
+                                             toga.NumberInput(width=40, min=0, max=23, step=1, value=14, style=Pack(direction="column", margin=2)),
+                                             toga.NumberInput(width=60, min=0, max=59, step=1, value=31, style=Pack(direction="column", margin=2)),
+                                             toga.TextInput(placeholder="Period Name", width=240, style=Pack(direction="column", margin=2)), 
+                                             toga.Button("-", width=20, on_press=lambda btn: self.firstbox.remove(btn.parent))], 
+                                             style=Pack(direction=ROW, margin=2, gap=5))
 
         self.firstbox = toga.Box(children=[self.basebox], style=Pack(direction=COLUMN, margin=2, gap=10))
 
@@ -669,7 +674,11 @@ class HelloWorld(toga.App):
         self.update_main_schedule_text()
 
     def append_to_schedulebox(self, btn):
-        self.firstbox.add(toga.Box(children=[toga.NumberInput(width=40, min=0, max=23, step=1, value=14, style=Pack(direction="column", margin=2)),
+        self.firstbox.add(toga.Box(children=[toga.Label("Start:", width=45, style=Pack(direction="column", margin=2, font_size=10)),
+                                             toga.NumberInput(width=40, min=0, max=23, step=1, value=14, style=Pack(direction="column", margin=2)),
+                                             toga.NumberInput(width=60, min=0, max=59, step=1, value=31, style=Pack(direction="column", margin=2)),
+                                             toga.Label("End:", width=35, style=Pack(direction="column", margin=2, font_size=10)),
+                                             toga.NumberInput(width=40, min=0, max=23, step=1, value=14, style=Pack(direction="column", margin=2)),
                                              toga.NumberInput(width=60, min=0, max=59, step=1, value=31, style=Pack(direction="column", margin=2)),
                                              toga.TextInput(placeholder="Period Name", width=240, style=Pack(direction="column", margin=2)), 
                                              toga.Button("-", width=20, on_press=lambda btn: self.firstbox.remove(btn.parent))], 
@@ -864,9 +873,9 @@ class HelloWorld(toga.App):
                     if len(blocks[i].children) > 0:
                         if any(isinstance(child, toga.TextInput) for child in blocks[i].children):
                             scheduletowrite.append([])
-                            file.write(f"{blocks[i].children[0].value}\n")
-                            file.write(f"{blocks[i].children[1].value}\n")
-                            file.write(f"{blocks[i].children[2].value}\n")
+                            file.write(f"{blocks[i].children[1].value}:{blocks[i].children[2].value}\n")
+                            file.write(f"{blocks[i].children[4].value}:{str(blocks[i].children[5].value).ljust(2, "0")}\n")
+                            file.write(f"{blocks[i].children[6].value}\n")
 
     async def open_custom_schedule(self, widget):
         if toga.platform.current_platform == "iOS":
