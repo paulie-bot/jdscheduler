@@ -264,7 +264,8 @@ if toga.platform.current_platform == "iOS":
     UNTimeIntervalNotificationTrigger = ObjCClass("UNTimeIntervalNotificationTrigger")
     UNNotificationRequest = ObjCClass("UNNotificationRequest")
     UNNotificationSound = ObjCClass("UNNotificationSound")
-
+    NSURL = ObjCClass("NSURL")
+    
     UIDocumentPickerViewController = ObjCClass("UIDocumentPickerViewController")
     UTType = ObjCClass("UTType")
     UIDocumentPickerDelegate = ObjCProtocol("UIDocumentPickerDelegate")
