@@ -272,6 +272,7 @@ if toga.platform.current_platform == "iOS":
 
     plain_text = ObjCInstance(ctypes.c_void_p.in_dll(uti_lib, "UTTypePlainText"))
     csv_type = ObjCInstance(ctypes.c_void_p.in_dll(uti_lib, "UTTypeCommaSeparatedText"))
+    jdscheduler_type = UTType.typeWithFilenameExtension("jdscheduler", conformingToType=plain_text)
 
     # good god this is terrible
     class DocumentPickerDelegate(NSObject, protocols=[UIDocumentPickerDelegate]):
@@ -880,7 +881,7 @@ class HelloWorld(toga.App):
 
     async def open_custom_schedule(self, widget):
         if toga.platform.current_platform == "iOS":
-            paths = await openFile(self.main_window, content_types=[plain_text, csv_type],)
+            paths = await openFile(self.main_window, content_types=[plain_text, csv_type, jdscheduler_type],)
             if paths:
                 print(f"Opened: {paths[0]}")
                 with open(paths[0], 'r') as file:
