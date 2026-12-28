@@ -881,7 +881,7 @@ class HelloWorld(toga.App):
 
     async def open_custom_schedule(self, widget):
         if toga.platform.current_platform == "iOS":
-            paths = await openFile(self.main_window, content_types=[plain_text, csv_type, jdscheduler_type],)
+            paths = await openFile(self.main_window, content_types=[plain_text, csv_type],)
             if paths:
                 print(f"Opened: {paths[0]}")
                 with open(paths[0], 'r') as file:
