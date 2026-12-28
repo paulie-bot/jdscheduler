@@ -104,6 +104,7 @@ lateopening = [["9:40", "10:14", "Block 1"],
                ["13:52", "13:56", "Passing Period"],
                ["13:56", "14:31", "Block 6"]]
 
+#inaccurate
 earlydismissal = [["7:40", "8:21", "Block 1"], 
                   ["8:21", "8:26", "Announcements"], 
                   ["8:26", "8:30", "Passing Period"], 
@@ -124,7 +125,7 @@ midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
 elapsed = now - midnight
 seconds_elapsed = elapsed.total_seconds()
 
-with open(base_dir / 'daystoignore.txt', 'r') as file:
+with open(base_dir / 'daystoignore.jdschedulerdata', 'r') as file:
     daysoff = file.readlines()
 
     for i in range(len(daysoff)):
@@ -199,7 +200,7 @@ def iterateDays(start, startingdayletter, targetdate, dyo):
 
     return [start, startingdayletter]
 
-with open(base_dir / 'daydate.txt', 'r') as file:
+with open(base_dir / 'daydate.jdschedulerdata', 'r') as file:
     day = file.readlines()
     for i in range(len(day)):
         day[i] = day[i].strip()
@@ -215,19 +216,19 @@ if ((seconds_elapsed > 52260 or seconds_elapsed < 27600) and readable_current_da
     print(day[1], daylettertoset, findNextDayNotOff(readable_current_date, daysoff))
     updated_schedule = iterateDays(day[1], daylettertoset, findNextDayNotOff(readable_current_date, daysoff), daysoff)
 
-    with open(base_dir / 'daydate.txt', 'w') as f:
+    with open(base_dir / 'daydate.jdschedulerdata', 'w') as f:
         f.write(f"{updated_schedule[1]}\n")
         f.write(updated_schedule[0])
 
 if readable_current_date in daysoff:
     day_over = True
 
-with open(base_dir / 'daydate.txt', 'r') as file:
+with open(base_dir / 'daydate.jdschedulerdata', 'r') as file:
     day = file.readlines()
     for i in range(len(day)):
         day[i] = day[i].strip()
 
-with open(base_dir / 'schedule.txt', 'r') as file:
+with open(base_dir / 'schedule.jdschedulerdata', 'r') as file:
     schedule = file.readlines()
 
     for i in range(len(schedule)):
@@ -270,11 +271,8 @@ if toga.platform.current_platform == "iOS":
     UTType = ObjCClass("UTType")
     UIDocumentPickerDelegate = ObjCProtocol("UIDocumentPickerDelegate")
 
-    jdscheduler_type = UTType.typeWithFilenameExtension("jdschedulerschedule")
-
     plain_text = ObjCInstance(ctypes.c_void_p.in_dll(uti_lib, "UTTypePlainText"))
     csv_type = ObjCInstance(ctypes.c_void_p.in_dll(uti_lib, "UTTypeCommaSeparatedText"))
-    jdscheduler_text_type = UTType.typeWithFilenameExtension("jdschedulerschedule", conformingToType=plain_text)
 
     # good god this is terrible
     class DocumentPickerDelegate(NSObject, protocols=[UIDocumentPickerDelegate]):
@@ -759,7 +757,7 @@ class HelloWorld(toga.App):
             schedule[11] = inputted_text
             self.update_main_schedule_text()
 
-        with open(base_dir / 'schedule.txt', 'w') as file:
+        with open(base_dir / 'schedule.jdschedulerdata', 'w') as file:
             for item in schedule:
                 file.write(f"{item}\n")
 
@@ -869,10 +867,10 @@ class HelloWorld(toga.App):
                         writestr = writestr + f"{blocks[i].children[4].value}:{str(blocks[i].children[5].value).ljust(2, "0")}\n"
                         writestr = writestr + f"{blocks[i].children[6].value}\n"
 
-            save_path = await saveFile(self.main_window, filename=f"{self.create_schedule_menu.children[2].children[2].value}.jdschedulerschedule", content=writestr)
+            save_path = await saveFile(self.main_window, filename=f"{self.create_schedule_menu.children[2].children[2].value}.txt", content=writestr)
 
         else:
-            with open(base_dir / f"{self.create_schedule_menu.children[2].children[2].value}.jdschedulerschedule", 'w') as file: 
+            with open(base_dir / f"{self.create_schedule_menu.children[2].children[2].value}.txt", 'w') as file: 
                 for i in range(len(blocks)):
                     if len(blocks[i].children) > 0:
                         if any(isinstance(child, toga.TextInput) for child in blocks[i].children):
