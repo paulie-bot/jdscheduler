@@ -265,7 +265,7 @@ if toga.platform.current_platform == "iOS":
     UNNotificationRequest = ObjCClass("UNNotificationRequest")
     UNNotificationSound = ObjCClass("UNNotificationSound")
     NSURL = ObjCClass("NSURL")
-    
+
     UIDocumentPickerViewController = ObjCClass("UIDocumentPickerViewController")
     UTType = ObjCClass("UTType")
     UIDocumentPickerDelegate = ObjCProtocol("UIDocumentPickerDelegate")
@@ -364,7 +364,7 @@ if toga.platform.current_platform == "iOS":
         # 2. Convert the temp path into an Objective-C NSURL
         file_url = NSURL.fileURLWithPath_(str(temp_file))
 
-        delegate = _DocumentExportDelegate.alloc().init()
+        delegate = DocumentPickerDelegate.alloc().init()
         delegate.future = future
 
         # 3. Present the picker in export mode (asCopy=True copies it to the destination)
