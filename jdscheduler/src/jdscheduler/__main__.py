@@ -55,15 +55,16 @@ class ScheduleBuilder:
         for i in range(len(self.times)):
             if returnSecondsSince(self.times[i][0]) > 0 and returnSecondsSince(self.times[i][1]) < 0:
                 if "L1" in self.times[i][2] and lunch == "1":
-                    return [self.times[i], f"{timedelta(seconds=returnSecondsAt(self.times[i][1])-returnSecondsAt(now.strftime("%H:%M:%S")))}", True]
+                    return [self.times[i], f"{timedelta(seconds=returnSecondsAt(self.times[i][1])-returnSecondsAt(now.strftime("%H:%M:%S")))}"]
                 elif "L2" in self.times[i][2] and lunch == "2":
-                    return [self.times[i], f"{timedelta(seconds=returnSecondsAt(self.times[i][1])-returnSecondsAt(now.strftime("%H:%M:%S")))}", True]
+                    return [self.times[i], f"{timedelta(seconds=returnSecondsAt(self.times[i][1])-returnSecondsAt(now.strftime("%H:%M:%S")))}"]
                 elif "L3" in self.times[i][2] and lunch == "3":
-                    return [self.times[i], f"{timedelta(seconds=returnSecondsAt(self.times[i][1])-returnSecondsAt(now.strftime("%H:%M:%S")))}", True]
+                    return [self.times[i], f"{timedelta(seconds=returnSecondsAt(self.times[i][1])-returnSecondsAt(now.strftime("%H:%M:%S")))}"]
                 elif "L1" not in self.times[i][2] and "L2" not in self.times[i][2] and "L3" not in self.times[i][2]:
-                    return [self.times[i], f"{timedelta(seconds=returnSecondsAt(self.times[i][1])-returnSecondsAt(now.strftime("%H:%M:%S")))}", False]
+                    return [self.times[i], f"{timedelta(seconds=returnSecondsAt(self.times[i][1])-returnSecondsAt(now.strftime("%H:%M:%S")))}"]
 
 regular = [["7:40", "8:38", "Block 1"], 
+           ["7:50", "8:10", "activity"],
            ["8:38", "8:43", "Announcements"], 
            ["8:43", "8:47", "Passing Period"], 
            ["8:47", "9:45", "Block 2"], 
@@ -125,6 +126,8 @@ midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
 elapsed = now - midnight
 seconds_elapsed = elapsed.total_seconds()
 
+currentschedule = ScheduleBuilder()
+
 with open(base_dir / 'daystoignore.jdschedulerdata', 'r') as file:
     daysoff = file.readlines()
 
@@ -159,10 +162,9 @@ def parseSchedule(path):
 
                 i += 1
             elif item.startswith("ID: "):
-                schedulename = item.strip("ID: ")
+                schedulename = item.strip("ID: ").strip("\n")
 
-        print([scheduletoset, name])
-        return [scheduletoset, name]
+        return [scheduletoset, schedulename]
 
 def daysUntil(s):
     i = 0
@@ -179,23 +181,20 @@ def addDay(s, c):
 
 def findNextDayOff(dy, dyo):
     i = 1
+
     while dy not in dyo:
         dy = addDay(dy, i)
-        
+        i += 1
+
     return dy
 
 def findNextDayNotOff(dy, dyo):
-    i = 1
     initial = dy.strip()
-    if dy in daysoff:
-        dy = addDay(dy, i)
-        i += 1
-        while dy in dyo:
-            dy = addDay(dy, i)
-            i += 1
-    else:
-        pass
-        
+
+    dy = addDay(dy, i)
+    while dy in dyo:
+        dy = addDay(dy, 1)
+
     return dy
 
 def returnSecondsAt(ctime):
@@ -220,7 +219,6 @@ def iterateDays(start, startingdayletter, targetdate, dyo):
     readable_current_date = now.strftime("%m/%d/%Y")
 
     while datetime.strptime(start, "%m/%d/%Y") < datetime.strptime(targetdate, "%m/%d/%Y"):
-        start = addDay(start, 1)
         if start not in dyo:
             if startingdayletter == "A":
                 startingdayletter = "B"
@@ -230,6 +228,8 @@ def iterateDays(start, startingdayletter, targetdate, dyo):
                 startingdayletter = "D"
             elif startingdayletter == "D":
                 startingdayletter = "A"
+
+        start = addDay(start, 1)
 
     return [start, startingdayletter]
 
@@ -243,15 +243,37 @@ day_over = False
 notifications_enabled = False
 notification_sent = False
 
-if ((seconds_elapsed > 52260 or seconds_elapsed < 27600) and readable_current_date not in daysoff) or datetime.strptime(day[1], "%m/%d/%Y") < datetime.strptime(readable_current_date, "%m/%d/%Y"):
-    day_over = True
-    #works if its the day before the day off,  does not work otherwise.  will fix later
-    print(day[1], daylettertoset, findNextDayNotOff(readable_current_date, daysoff))
-    updated_schedule = iterateDays(day[1], daylettertoset, findNextDayNotOff(readable_current_date, daysoff), daysoff)
+def check_day_over():
+    global day_over
+    global readable_current_date
+    global day
 
-    with open(base_dir / 'daydate.jdschedulerdata', 'w') as f:
-        f.write(f"{updated_schedule[1]}\n")
-        f.write(updated_schedule[0])
+    #print(day[1], daylettertoset, findNextDayNotOff(readable_current_date, daysoff), iterateDays(day[1], daylettertoset, findNextDayNotOff(readable_current_date, daysoff), daysoff))
+
+    with open(base_dir / 'daydate.jdschedulerdata', 'r') as file:
+        day = file.readlines()
+        for i in range(len(day)):
+            day[i] = day[i].strip()
+
+    if (((seconds_elapsed > returnSecondsAt(currentschedule.times[-1][1]) or seconds_elapsed < returnSecondsAt(currentschedule.times[0][0])) and readable_current_date not in daysoff) or datetime.strptime(day[1], "%m/%d/%Y") < datetime.strptime(readable_current_date, "%m/%d/%Y")) and day_over == False:
+        day_over = True
+
+        if day[1] != iterateDays(readable_current_date, daylettertoset, findNextDayNotOff(readable_current_date, daysoff), daysoff)[0]:
+            updated_schedule = iterateDays(readable_current_date, daylettertoset, findNextDayNotOff(readable_current_date, daysoff), daysoff)
+
+            with open(base_dir / 'daydate.jdschedulerdata', 'w') as f:
+                f.write(f"{updated_schedule[1]}\n")
+                f.write(updated_schedule[0])
+        else:
+            pass
+
+    elif (((seconds_elapsed < returnSecondsAt(currentschedule.times[-1][1]) and seconds_elapsed > returnSecondsAt(currentschedule.times[0][0])) and readable_current_date not in daysoff) or datetime.strptime(day[1], "%m/%d/%Y") < datetime.strptime(readable_current_date, "%m/%d/%Y")) and day_over == True:
+        print("here")
+        day_over = False
+
+    #print(f"{datetime.strptime(day[1], "%m/%d/%Y") > datetime.strptime(readable_current_date, "%m/%d/%Y")} | {readable_current_date} | {seconds_elapsed < returnSecondsAt(currentschedule.times[0][0])} | {readable_current_date not in daysoff} | {seconds_elapsed > returnSecondsAt(currentschedule.times[-1][1])} | {datetime.strptime(day[1], "%m/%d/%Y") < datetime.strptime(readable_current_date, "%m/%d/%Y")} | {seconds_elapsed} | {returnSecondsAt(currentschedule.times[0][0])} | {day_over}")
+
+check_day_over()
 
 if readable_current_date in daysoff:
     day_over = True
@@ -283,8 +305,6 @@ def updatelbl(lbl, text):
     except:
         pass
 
-currentschedule = ScheduleBuilder()
-
 if toga.platform.current_platform == "iOS":
     import ctypes
     from rubicon.objc import NSObject, ObjCClass, ObjCProtocol, objc_method, Block, ObjCInstance
@@ -307,7 +327,6 @@ if toga.platform.current_platform == "iOS":
     plain_text = ObjCInstance(ctypes.c_void_p.in_dll(uti_lib, "UTTypePlainText"))
     csv_type = ObjCInstance(ctypes.c_void_p.in_dll(uti_lib, "UTTypeCommaSeparatedText"))
 
-    # good god this is terrible
     class DocumentPickerDelegate(NSObject, protocols=[UIDocumentPickerDelegate]):
         @objc_method
         def documentPicker_didPickDocumentsAtURLs_(self, controller, urls) -> None:
@@ -320,7 +339,6 @@ if toga.platform.current_platform == "iOS":
             if hasattr(self, "future") and not self.future.done():
                 self.future.set_result([])
 
-    # christ almighty
     async def openFile(window: toga.Window, content_types=None) -> list[Path]:
         if content_types is None:
             content_types = [UTType.item]
@@ -421,7 +439,8 @@ if toga.platform.current_platform == "iOS":
 
 def update_time_button(window, tlabel, fblabel):
     global notification_sent
-
+    global day_over
+    global seconds_elapsed
     while True:
         now = datetime.now()
         readable = now.strftime("%I:%M:%S %p")
@@ -432,6 +451,7 @@ def update_time_button(window, tlabel, fblabel):
         update_text = ""
         #f"Time until first bell (7:40am) : {timedelta(seconds=int(((returnSecondsAt(24, 0, 0)*daysUntil(day[1])) - seconds_elapsed)+returnSecondsAt(7, 40, 0)))}"
         window.loop.call_soon_threadsafe(setattr, tlabel, "text", f"Time: {readable}")
+
         if day_over:
             update_text = f"Time until first bell (7:40am): {timedelta(seconds=int(((returnSecondsAt("24:00")*daysUntil(day[1])) - seconds_elapsed)+returnSecondsAt(currentschedule.times[0][0])))}"
         else:
@@ -443,7 +463,7 @@ def update_time_button(window, tlabel, fblabel):
                 texttoupdate = currentschedule.getCurrentPeriod(lunch=schedule[10])
             elif day[0] == "D":
                 texttoupdate = currentschedule.getCurrentPeriod(lunch=schedule[11])
-            print(texttoupdate)
+            #print(texttoupdate)
 
             if toga.platform.current_platform == "iOS" and datetime.strptime("00:05:00", "%H:%M:%S") > datetime.strptime(texttoupdate[1], "%H:%M:%S") and notification_sent == False and "Passing Period" not in texttoupdate[0][2]:
                 sendNotification(title="Next Class Starting Soon", body="", delay_seconds=0.1)
@@ -458,6 +478,7 @@ def update_time_button(window, tlabel, fblabel):
                 pass
 
         #print(update_text)
+        check_day_over()
         window.loop.call_soon_threadsafe(updatelbl, fblabel, update_text)
         time.sleep(1)
 
@@ -468,100 +489,96 @@ class HelloWorld(toga.App):
 
         self.scheduletext = ""
         if day_over:
-            self.daylabel = toga.Label(f"Next day: {day[0]}")
+            self.daylabel = toga.Label(f"Next day: {day[0]}", style=Pack(font_size=18, text_align="left"))
         else:
-            self.daylabel = toga.Label(f"Today: {day[0]}")
+            self.daylabel = toga.Label(f"Today: {day[0]}", style=Pack(font_size=18, text_align="left"))
+
         if day[0] == "A":
-            self.block1label = toga.Label(f"Block 1: {schedule[a_day_schedule[0]-1]}", style=Pack(font_size=10, text_align="left"))
-            self.block2label = toga.Label(f"Block 2: {schedule[a_day_schedule[1]-1]}", style=Pack(font_size=10, text_align="left"))
-            self.block3label = toga.Label(f"Block 3: {schedule[a_day_schedule[2]-1]}", style=Pack(font_size=10, text_align="left"))
+            self.time = toga.Label(f"Block 1: {schedule[a_day_schedule[0]-1]}", style=Pack(font_size=14, text_align="left"))
+            self.block2label = toga.Label(f"Block 2: {schedule[a_day_schedule[1]-1]}", style=Pack(font_size=14, text_align="left"))
+            self.block3label = toga.Label(f"Block 3: {schedule[a_day_schedule[2]-1]}", style=Pack(font_size=14, text_align="left"))
             if schedule[8] == "1":
-                self.lunch1label = toga.Label(f"Lunch 1", style=Pack(font_size=10, text_align="left"))
-                self.lunch2label = toga.Label(f"Block 4 (Lunch 2): {schedule[a_day_schedule[3]-1]}", style=Pack(font_size=10, text_align="left"))
-                self.lunch3label = toga.Label(f"Block 4 (Lunch 3): {schedule[a_day_schedule[3]-1]}", style=Pack(font_size=10, text_align="left"))
+                self.lunch1label = toga.Label(f"Lunch 1", style=Pack(font_size=14, text_align="left"))
+                self.lunch2label = toga.Label(f"Block 4 (Lunch 2): {schedule[a_day_schedule[3]-1]}", style=Pack(font_size=14, text_align="left"))
+                self.lunch3label = toga.Label(f"Block 4 (Lunch 3): {schedule[a_day_schedule[3]-1]}", style=Pack(font_size=14, text_align="left"))
             elif schedule[8] == "2":
-                self.lunch1label = toga.Label(f"Block 4 (Lunch 1): {schedule[a_day_schedule[3]-1]}", style=Pack(font_size=10, text_align="left"))
-                self.lunch2label = toga.Label(f"Lunch 2: {schedule[a_day_schedule[3]-1]}", style=Pack(font_size=10, text_align="left"))
-                self.lunch3label = toga.Label(f"Block 4 (Lunch 3): {schedule[a_day_schedule[3]-1]}", style=Pack(font_size=10, text_align="left"))
+                self.lunch1label = toga.Label(f"Block 4 (Lunch 1): {schedule[a_day_schedule[3]-1]}", style=Pack(font_size=14, text_align="left"))
+                self.lunch2label = toga.Label(f"Lunch 2: {schedule[a_day_schedule[3]-1]}", style=Pack(font_size=14, text_align="left"))
+                self.lunch3label = toga.Label(f"Block 4 (Lunch 3): {schedule[a_day_schedule[3]-1]}", style=Pack(font_size=14, text_align="left"))
             elif schedule[8] == "3":
-                self.lunch1label = toga.Label(f"Block 4 (Lunch 1): {schedule[a_day_schedule[3]-1]}", style=Pack(font_size=10, text_align="left"))
-                self.lunch2label = toga.Label(f"Block 4 (Lunch 2): {schedule[a_day_schedule[3]-1]}", style=Pack(font_size=10, text_align="left"))
-                self.lunch3label = toga.Label(f"Lunch 3", style=Pack(font_size=10, text_align="left"))
-            self.block5label = toga.Label(f"Block 5: {schedule[a_day_schedule[4]-1]}", style=Pack(font_size=10, text_align="left"))
-            self.block6label = toga.Label(f"Block 6: {schedule[a_day_schedule[5]-1]}", style=Pack(font_size=10, text_align="left"))
+                self.lunch1label = toga.Label(f"Block 4 (Lunch 1): {schedule[a_day_schedule[3]-1]}", style=Pack(font_size=14, text_align="left"))
+                self.lunch2label = toga.Label(f"Block 4 (Lunch 2): {schedule[a_day_schedule[3]-1]}", style=Pack(font_size=14, text_align="left"))
+                self.lunch3label = toga.Label(f"Lunch 3", style=Pack(font_size=14, text_align="left"))
+            self.block5label = toga.Label(f"Block 5: {schedule[a_day_schedule[4]-1]}", style=Pack(font_size=14, text_align="left"))
+            self.block6label = toga.Label(f"Block 6: {schedule[a_day_schedule[5]-1]}", style=Pack(font_size=14, text_align="left"))
         elif day[0] == "B":
-            self.block1label = toga.Label(f"Block 1: {schedule[b_day_schedule[0]-1]}", style=Pack(font_size=10, text_align="left"))
-            self.block2label = toga.Label(f"Block 2: {schedule[b_day_schedule[1]-1]}", style=Pack(font_size=10, text_align="left"))
-            self.block3label = toga.Label(f"Block 3: {schedule[b_day_schedule[2]-1]}", style=Pack(font_size=10, text_align="left"))
+            self.block1label = toga.Label(f"Block 1: {schedule[b_day_schedule[0]-1]}", style=Pack(font_size=14, text_align="left"))
+            self.block2label = toga.Label(f"Block 2: {schedule[b_day_schedule[1]-1]}", style=Pack(font_size=14, text_align="left"))
+            self.block3label = toga.Label(f"Block 3: {schedule[b_day_schedule[2]-1]}", style=Pack(font_size=14, text_align="left"))
             if schedule[9] == "1":
-                self.lunch1label = toga.Label(f"Lunch 1", style=Pack(font_size=10, text_align="left"))
-                self.lunch2label = toga.Label(f"Block 4 (Lunch 2): {schedule[b_day_schedule[3]-1]}", style=Pack(font_size=10, text_align="left"))
-                self.lunch3label = toga.Label(f"Block 4 (Lunch 3): {schedule[b_day_schedule[3]-1]}", style=Pack(font_size=10, text_align="left"))
+                self.lunch1label = toga.Label(f"Lunch 1", style=Pack(font_size=14, text_align="left"))
+                self.lunch2label = toga.Label(f"Block 4 (Lunch 2): {schedule[b_day_schedule[3]-1]}", style=Pack(font_size=14, text_align="left"))
+                self.lunch3label = toga.Label(f"Block 4 (Lunch 3): {schedule[b_day_schedule[3]-1]}", style=Pack(font_size=14, text_align="left"))
             elif schedule[9] == "2":
-                self.lunch1label = toga.Label(f"Block 4 (Lunch 1): {schedule[b_day_schedule[3]-1]}", style=Pack(font_size=10, text_align="left"))
-                self.lunch2label = toga.Label(f"Lunch 2: {schedule[b_day_schedule[3]-1]}", style=Pack(font_size=10, text_align="left"))
-                self.lunch3label = toga.Label(f"Block 4 (Lunch 3): {schedule[b_day_schedule[3]-1]}", style=Pack(font_size=10, text_align="left"))
+                self.lunch1label = toga.Label(f"Block 4 (Lunch 1): {schedule[b_day_schedule[3]-1]}", style=Pack(font_size=14, text_align="left"))
+                self.lunch2label = toga.Label(f"Lunch 2: {schedule[b_day_schedule[3]-1]}", style=Pack(font_size=14, text_align="left"))
+                self.lunch3label = toga.Label(f"Block 4 (Lunch 3): {schedule[b_day_schedule[3]-1]}", style=Pack(font_size=14, text_align="left"))
             elif schedule[9] == "3":
-                self.lunch1label = toga.Label(f"Block 4 (Lunch 1): {schedule[b_day_schedule[3]-1]}", style=Pack(font_size=10, text_align="left"))
-                self.lunch2label = toga.Label(f"Block 4 (Lunch 2): {schedule[b_day_schedule[3]-1]}", style=Pack(font_size=10, text_align="left"))
-                self.lunch3label = toga.Label(f"Lunch 3", style=Pack(font_size=10, text_align="left"))
-            self.block5label = toga.Label(f"Block 5: {schedule[b_day_schedule[4]-1]}", style=Pack(font_size=10, text_align="left"))
-            self.block6label = toga.Label(f"Block 6: {schedule[b_day_schedule[5]-1]}", style=Pack(font_size=10, text_align="left"))
+                self.lunch1label = toga.Label(f"Block 4 (Lunch 1): {schedule[b_day_schedule[3]-1]}", style=Pack(font_size=14, text_align="left"))
+                self.lunch2label = toga.Label(f"Block 4 (Lunch 2): {schedule[b_day_schedule[3]-1]}", style=Pack(font_size=14, text_align="left"))
+                self.lunch3label = toga.Label(f"Lunch 3", style=Pack(font_size=14, text_align="left"))
+            self.block5label = toga.Label(f"Block 5: {schedule[b_day_schedule[4]-1]}", style=Pack(font_size=14, text_align="left"))
+            self.block6label = toga.Label(f"Block 6: {schedule[b_day_schedule[5]-1]}", style=Pack(font_size=14, text_align="left"))
         elif day[0] == "C":
-            self.block1label = toga.Label(f"Block 1: {schedule[c_day_schedule[0]-1]}", style=Pack(font_size=10, text_align="left"))
-            self.block2label = toga.Label(f"Block 2: {schedule[c_day_schedule[1]-1]}", style=Pack(font_size=10, text_align="left"))
-            self.block3label = toga.Label(f"Block 3: {schedule[c_day_schedule[2]-1]}", style=Pack(font_size=10, text_align="left"))
+            self.block1label = toga.Label(f"Block 1: {schedule[c_day_schedule[0]-1]}", style=Pack(font_size=14, text_align="left"))
+            self.block2label = toga.Label(f"Block 2: {schedule[c_day_schedule[1]-1]}", style=Pack(font_size=14, text_align="left"))
+            self.block3label = toga.Label(f"Block 3: {schedule[c_day_schedule[2]-1]}", style=Pack(font_size=14, text_align="left"))
             if schedule[10] == "1":
-                self.lunch1label = toga.Label(f"Lunch 1", style=Pack(font_size=10, text_align="left"))
-                self.lunch2label = toga.Label(f"Block 4 (Lunch 2): {schedule[c_day_schedule[3]-1]}", style=Pack(font_size=10, text_align="left"))
-                self.lunch3label = toga.Label(f"Block 4 (Lunch 3): {schedule[c_day_schedule[3]-1]}", style=Pack(font_size=10, text_align="left"))
+                self.lunch1label = toga.Label(f"Lunch 1", style=Pack(font_size=14, text_align="left"))
+                self.lunch2label = toga.Label(f"Block 4 (Lunch 2): {schedule[c_day_schedule[3]-1]}", style=Pack(font_size=14, text_align="left"))
+                self.lunch3label = toga.Label(f"Block 4 (Lunch 3): {schedule[c_day_schedule[3]-1]}", style=Pack(font_size=14, text_align="left"))
             elif schedule[10] == "2":
-                self.lunch1label = toga.Label(f"Block 4 (Lunch 1): {schedule[c_day_schedule[3]-1]}", style=Pack(font_size=10, text_align="left"))
-                self.lunch2label = toga.Label(f"Lunch 2: {schedule[c_day_schedule[3]-1]}", style=Pack(font_size=10, text_align="left"))
-                self.lunch3label = toga.Label(f"Block 4 (Lunch 3): {schedule[c_day_schedule[3]-1]}", style=Pack(font_size=10, text_align="left"))
+                self.lunch1label = toga.Label(f"Block 4 (Lunch 1): {schedule[c_day_schedule[3]-1]}", style=Pack(font_size=14, text_align="left"))
+                self.lunch2label = toga.Label(f"Lunch 2: {schedule[c_day_schedule[3]-1]}", style=Pack(font_size=14, text_align="left"))
+                self.lunch3label = toga.Label(f"Block 4 (Lunch 3): {schedule[c_day_schedule[3]-1]}", style=Pack(font_size=14, text_align="left"))
             elif schedule[10] == "3":
-                self.lunch1label = toga.Label(f"Block 4 (Lunch 1): {schedule[c_day_schedule[3]-1]}", style=Pack(font_size=10, text_align="left"))
-                self.lunch2label = toga.Label(f"Block 4 (Lunch 2): {schedule[c_day_schedule[3]-1]}", style=Pack(font_size=10, text_align="left"))
-                self.lunch3label = toga.Label(f"Lunch 3", style=Pack(font_size=10, text_align="left"))
-            self.block5label = toga.Label(f"Block 5: {schedule[c_day_schedule[4]-1]}", style=Pack(font_size=10, text_align="left"))
-            self.block6label = toga.Label(f"Block 6: {schedule[c_day_schedule[5]-1]}", style=Pack(font_size=10, text_align="left"))
+                self.lunch1label = toga.Label(f"Block 4 (Lunch 1): {schedule[c_day_schedule[3]-1]}", style=Pack(font_size=14, text_align="left"))
+                self.lunch2label = toga.Label(f"Block 4 (Lunch 2): {schedule[c_day_schedule[3]-1]}", style=Pack(font_size=14, text_align="left"))
+                self.lunch3label = toga.Label(f"Lunch 3", style=Pack(font_size=14, text_align="left"))
+            self.block5label = toga.Label(f"Block 5: {schedule[c_day_schedule[4]-1]}", style=Pack(font_size=14, text_align="left"))
+            self.block6label = toga.Label(f"Block 6: {schedule[c_day_schedule[5]-1]}", style=Pack(font_size=14, text_align="left"))
         elif day[0] == "D":
-            self.block1label = toga.Label(f"Block 1: {schedule[d_day_schedule[0]-1]}", style=Pack(font_size=10, text_align="left"))
-            self.block2label = toga.Label(f"Block 2: {schedule[d_day_schedule[1]-1]}", style=Pack(font_size=10, text_align="left"))
-            self.block3label = toga.Label(f"Block 3: {schedule[d_day_schedule[2]-1]}", style=Pack(font_size=10, text_align="left"))
+            self.block1label = toga.Label(f"Block 1: {schedule[d_day_schedule[0]-1]}", style=Pack(font_size=14, text_align="left"))
+            self.block2label = toga.Label(f"Block 2: {schedule[d_day_schedule[1]-1]}", style=Pack(font_size=14, text_align="left"))
+            self.block3label = toga.Label(f"Block 3: {schedule[d_day_schedule[2]-1]}", style=Pack(font_size=14, text_align="left"))
             if schedule[11] == "1":
-                self.lunch1label = toga.Label(f"Lunch 1", style=Pack(font_size=10, text_align="left"))
-                self.lunch2label = toga.Label(f"Block 4 (Lunch 2): {schedule[d_day_schedule[3]-1]}", style=Pack(font_size=10, text_align="left"))
-                self.lunch3label = toga.Label(f"Block 4 (Lunch 3): {schedule[d_day_schedule[3]-1]}", style=Pack(font_size=10, text_align="left"))
+                self.lunch1label = toga.Label(f"Lunch 1", style=Pack(font_size=14, text_align="left"))
+                self.lunch2label = toga.Label(f"Block 4 (Lunch 2): {schedule[d_day_schedule[3]-1]}", style=Pack(font_size=14, text_align="left"))
+                self.lunch3label = toga.Label(f"Block 4 (Lunch 3): {schedule[d_day_schedule[3]-1]}", style=Pack(font_size=14, text_align="left"))
             elif schedule[11] == "2":
-                self.lunch1label = toga.Label(f"Block 4 (Lunch 1): {schedule[d_day_schedule[3]-1]}", style=Pack(font_size=10, text_align="left"))
-                self.lunch2label = toga.Label(f"Lunch 2: {schedule[d_day_schedule[3]-1]}", style=Pack(font_size=10, text_align="left"))
-                self.lunch3label = toga.Label(f"Block 4 (Lunch 3): {schedule[d_day_schedule[3]-1]}", style=Pack(font_size=10, text_align="left"))
+                self.lunch1label = toga.Label(f"Block 4 (Lunch 1): {schedule[d_day_schedule[3]-1]}", style=Pack(font_size=14, text_align="left"))
+                self.lunch2label = toga.Label(f"Lunch 2: {schedule[d_day_schedule[3]-1]}", style=Pack(font_size=14, text_align="left"))
+                self.lunch3label = toga.Label(f"Block 4 (Lunch 3): {schedule[d_day_schedule[3]-1]}", style=Pack(font_size=14, text_align="left"))
             elif schedule[11] == "3":
-                self.lunch1label = toga.Label(f"Block 4 (Lunch 1): {schedule[d_day_schedule[3]-1]}", style=Pack(font_size=10, text_align="left"))
-                self.lunch2label = toga.Label(f"Block 4 (Lunch 2): {schedule[d_day_schedule[3]-1]}", style=Pack(font_size=10, text_align="left"))
-                self.lunch3label = toga.Label(f"Lunch 3", style=Pack(font_size=10, text_align="left"))
-            self.block5label = toga.Label(f"Block 5: {schedule[d_day_schedule[4]-1]}", style=Pack(font_size=10, text_align="left"))
-            self.block6label = toga.Label(f"Block 6: {schedule[d_day_schedule[5]-1]}", style=Pack(font_size=10, text_align="left"))
-        self.timelabel = toga.Label(f"Time: {datetime.now().strftime("%I:%M:%S %p")}", style=Pack(font_size=12, text_align="left"))
-        self.timeuntil = toga.Label(f"", style=Pack(font_size=12, text_align="left"))
-        self.button = toga.Button(f"Settings", on_press=self.show_menu, width=120, style=Pack(margin=20))
-        self.padlabel = toga.Label("", style=Pack(font_size=12, text_align="left"))
+                self.lunch1label = toga.Label(f"Block 4 (Lunch 1): {schedule[d_day_schedule[3]-1]}", style=Pack(font_size=14, text_align="left"))
+                self.lunch2label = toga.Label(f"Block 4 (Lunch 2): {schedule[d_day_schedule[3]-1]}", style=Pack(font_size=14, text_align="left"))
+                self.lunch3label = toga.Label(f"Lunch 3", style=Pack(font_size=14, text_align="left"))
+            self.block5label = toga.Label(f"Block 5: {schedule[d_day_schedule[4]-1]}", style=Pack(font_size=14, text_align="left"))
+            self.block6label = toga.Label(f"Block 6: {schedule[d_day_schedule[5]-1]}", style=Pack(font_size=14, text_align="left"))
+        self.timelabel = toga.Label(f"Time: {datetime.now().strftime("%I:%M:%S %p")}", style=Pack(font_size=18, text_align="left"))
+        self.timeuntil = toga.Label(f"", style=Pack(font_size=18, text_align="left"))
+        self.button = toga.Button(f"Settings", on_press=self.show_menu, width=160, height=40, style=Pack(margin=20))
+        self.padlabel = toga.Label("", style=Pack(font_size=14, text_align="left"))
         if day_over:
-            self.tomorrowsagenda = toga.Label("Tomorrow's Agenda:", style=Pack(font_size=12, text_align="left"))
+            self.tomorrowsagenda = toga.Label("Tomorrow's Agenda:", style=Pack(font_size=16, text_align="left"))
         else:
-            self.tomorrowsagenda = toga.Label("Today's Agenda:", style=Pack(font_size=12, text_align="left"))
+            self.tomorrowsagenda = toga.Label("Today's Agenda:", style=Pack(font_size=16, text_align="left"))
         self.notificationswitch = toga.Switch("Enable notifications (iPad Only)",  value=False,  on_change=self.on_basic_toggle)
-        self.image = toga.Image("jdhs.png")
-        self.image_view = toga.ImageView(self.image, style=Pack(width=800, height=600))
-        self.column_1_box = toga.Box(children=[self.timelabel, self.timeuntil, self.padlabel, self.tomorrowsagenda, self.block1label, self.block2label, self.block3label, self.lunch1label, self.lunch2label, self.lunch3label, self.block5label, self.block6label, self.button],  style=Pack(direction="column", margin=0))
-        self.column_2_box = toga.Box(children=[self.image_view], style=Pack(direction="column", margin=0))
+        self.column_1_box = toga.Box(children=[self.timelabel, self.daylabel, self.timeuntil, self.padlabel, self.tomorrowsagenda, self.block1label, self.block2label, self.block3label, self.lunch1label, self.lunch2label, self.lunch3label, self.block5label, self.block6label, self.button],  style=Pack(direction="column", margin=0))
 
         self.main_box = toga.Box(
             children=[
-                self.column_1_box,
-                toga.Divider(direction=Direction.VERTICAL, style=Pack(margin_left=10, margin_right=10)),
-                self.column_2_box,
+                self.column_1_box
             ],
             style=Pack(direction=ROW, margin=10)
         )
@@ -921,7 +938,6 @@ class HelloWorld(toga.App):
 
                 currentschedule.changeTimes(scheduletoset[0], scheduletoset[1].split(".")[0])
 
-                print(currentschedule.times)
                 self.update_main_schedule_text()
             else:
                 pass
@@ -932,7 +948,10 @@ class HelloWorld(toga.App):
 
                 currentschedule.changeTimes(scheduletoset[0], scheduletoset[1])
 
+                check_day_over()
+                print(day_over)
                 self.update_main_schedule_text()
+
 def main():
     return HelloWorld("jdscheduler", "org.beeware.jdscheduler")
 
