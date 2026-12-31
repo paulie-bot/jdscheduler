@@ -19,6 +19,8 @@ b_day_schedule = [4, 1, 2, 8, 5, 6]
 c_day_schedule = [3, 4, 1, 7, 8, 5]
 d_day_schedule = [2, 3, 4, 6, 7, 8]
 
+properties = [0]
+selected_button = None
 
 class ScheduleBuilder:
     def __init__(self):
@@ -669,17 +671,7 @@ class HelloWorld(toga.App):
         self.addbutton = toga.Button("+", on_press=self.append_to_schedulebox, width=20, style=Pack())
         self.backbutton3 = toga.Button("Back", on_press=self.go_back_scheduleset, width=120, style=Pack(margin=2))
 
-        self.basebox = toga.Box(children=[toga.Label("Start:", width=45, style=Pack(direction="column", margin=2, font_size=10)),
-                                             toga.NumberInput(width=40, min=0, max=23, step=1, value=14, style=Pack(direction="column", margin=2)),
-                                             toga.NumberInput(width=60, min=0, max=59, step=1, value=31, style=Pack(direction="column", margin=2)),
-                                             toga.Label("End:", width=35, style=Pack(direction="column", margin=2, font_size=10)),
-                                             toga.NumberInput(width=40, min=0, max=23, step=1, value=14, style=Pack(direction="column", margin=2)),
-                                             toga.NumberInput(width=60, min=0, max=59, step=1, value=31, style=Pack(direction="column", margin=2)),
-                                             toga.TextInput(placeholder="Period Name", width=240, style=Pack(direction="column", margin=2)), 
-                                             toga.Button("-", width=20, on_press=lambda btn: self.firstbox.remove(btn.parent))], 
-                                             style=Pack(direction=ROW, margin=2, gap=5))
-
-        self.firstbox = toga.Box(children=[self.basebox], style=Pack(direction=COLUMN, margin=2, gap=10))
+        self.firstbox = toga.Box(children=[], style=Pack(direction=COLUMN, margin=2, gap=10))
 
         self.create_schedule_menu = toga.Box(children=[self.firstbox, 
                                                        self.addbutton, 
@@ -687,7 +679,6 @@ class HelloWorld(toga.App):
                                                                           self.backbutton3, 
                                                                           toga.TextInput(placeholder="Enter Schedule Name...", width=240, style=Pack(direction="column", margin=2))])], 
                                             style=Pack(direction=COLUMN, margin=15, gap=10))
-
 
         self.menu_box = toga.Box(
             children=[
@@ -700,10 +691,35 @@ class HelloWorld(toga.App):
             style=Pack(direction=ROW, margin=15, gap=10),
         )
 
+        self.properties_box = toga.Box(children=[toga.Label("Repeats: ", font_size=14),
+                                                 toga.Switch("Sunday",  value=False, font_size=12, style=Pack(margin=2)),
+                                                 toga.Switch("Monday",  value=True, font_size=12, style=Pack(margin=2)),
+                                                 toga.Switch("Tuesday",  value=True, font_size=12, style=Pack(margin=2)),
+                                                 toga.Switch("Wednesday",  value=True, font_size=12, style=Pack(margin=2)),
+                                                 toga.Switch("Thursday",  value=True, font_size=12, style=Pack(margin=2)),
+                                                 toga.Switch("Friday",  value=True, font_size=12, style=Pack(margin=2)),
+                                                 toga.Switch("Saturday",  value=False, font_size=12, style=Pack(margin=2)),
+                                                 toga.Box(children=[toga.Button("Submit", on_press=self.submit_properties, width=120, style=Pack(margin=2)),
+                                                                    toga.Button("Back", on_press=self.open_create_schedule_menu, width=120, style=Pack(margin=2))])], 
+                                                          style=Pack(direction=COLUMN, margin=2, gap=10))
+
         timedaemon = threading.Thread(target=update_time_button, daemon=True, args=(self, self.timelabel, self.timeuntil,))
         timedaemon.start()
 
-        
+    def submit_properties(self, btn):
+        global selected_button
+        for i in range(len(properties)):
+            if i != 0:
+                if properties[i][0] == selected_button:
+                    properties[i][1][0] = 0 if self.properties_box.children[1].value == False else 1
+                    properties[i][1][1] = 0 if self.properties_box.children[2].value == False else 1
+                    properties[i][1][2] = 0 if self.properties_box.children[3].value == False else 1
+                    properties[i][1][3] = 0 if self.properties_box.children[4].value == False else 1
+                    properties[i][1][4] = 0 if self.properties_box.children[5].value == False else 1
+                    properties[i][1][5] = 0 if self.properties_box.children[6].value == False else 1
+                    properties[i][1][6] = 0 if self.properties_box.children[7].value == False else 1
+
+        print(properties)
 
     def show_menu(self, btn):
         self.main_window.content = self.menu_box
@@ -721,20 +737,47 @@ class HelloWorld(toga.App):
     def open_create_schedule_menu(self, btn):
         self.main_window.content = self.create_schedule_menu
 
+    def open_properties_menu(self, btn):
+        global selected_button
+        selected_button = btn.parent
+        self.main_window.content = self.properties_box
+
     def change_schedule_regular(self, btn):
         currentschedule.changeTimes(regular, "Regular Schedule")
         self.update_main_schedule_text()
 
+    def remove_block(self, btn):
+        for i in range(len(properties)):
+            if i != 0:
+                if btn.parent in properties[i]:
+                    properties.remove(properties[i])
+
+        self.firstbox.remove(btn.parent)
+        properties[0] -= 1
+        print(properties)
+
     def append_to_schedulebox(self, btn):
+        global properties
         self.firstbox.add(toga.Box(children=[toga.Label("Start:", width=45, style=Pack(direction="column", margin=2, font_size=10)),
-                                             toga.NumberInput(width=40, min=0, max=23, step=1, value=14, style=Pack(direction="column", margin=2)),
-                                             toga.NumberInput(width=60, min=0, max=59, step=1, value=31, style=Pack(direction="column", margin=2)),
+                                             toga.NumberInput(width=40, min=0, max=12, step=1, value=7, style=Pack(direction="column", margin=2)),
+                                             toga.NumberInput(width=60, min=0, max=59, step=1, value=40, style=Pack(direction="column", margin=2)),
+                                             toga.Selection(items=["AM", "PM"], width=60),
                                              toga.Label("End:", width=35, style=Pack(direction="column", margin=2, font_size=10)),
-                                             toga.NumberInput(width=40, min=0, max=23, step=1, value=14, style=Pack(direction="column", margin=2)),
-                                             toga.NumberInput(width=60, min=0, max=59, step=1, value=31, style=Pack(direction="column", margin=2)),
+                                             toga.NumberInput(width=40, min=0, max=12, step=1, value=8, style=Pack(direction="column", margin=2)),
+                                             toga.NumberInput(width=60, min=0, max=59, step=1, value=38, style=Pack(direction="column", margin=2)),
+                                             toga.Selection(items=["AM", "PM"], width=60),
                                              toga.TextInput(placeholder="Period Name", width=240, style=Pack(direction="column", margin=2)), 
-                                             toga.Button("-", width=20, on_press=lambda btn: self.firstbox.remove(btn.parent))], 
+                                             toga.Button("-", width=20, on_press=self.remove_block),
+                                             toga.Button("*", width=20, on_press=self.open_properties_menu)], 
                                              style=Pack(direction=ROW, margin=2, gap=5)))
+
+        properties[0] += 1
+        properties.append([])
+        properties[properties[0]].append(btn.parent.children[0].children[-1])
+        properties[properties[0]].append([0,1,1,1,1,1,0])
+        
+
+        print(properties)
         self.firstbox.refresh()
 
     def change_schedule_late_arrival(self, btn):
@@ -915,9 +958,23 @@ class HelloWorld(toga.App):
             for i in range(len(blocks)):
                 if len(blocks[i].children) > 0:
                     if any(isinstance(child, toga.TextInput) for child in blocks[i].children):
-                        writestr = writestr + f"T: {blocks[i].children[1].value}:{blocks[i].children[2].value}-{blocks[i].children[4].value}:{str(blocks[i].children[5].value).ljust(2, "0")}/{blocks[i].children[6].value}\n"
+                        t1 = blocks[i].children[1].value
+                        t2 = blocks[i].children[2].value
+                        t3 = blocks[i].children[5].value
+                        t4 = blocks[i].children[6].value
 
-            save_path = await saveFile(self.main_window, filename=f"{self.create_schedule_menu.children[2].children[2].value}.txt", content=writestr)
+                        if blocks[i].children[1].value == 12 and blocks[i].children[3].value == "AM":
+                            t1 = 0
+                        if blocks[i].children[1].value != 12 and blocks[i].children[3].value == "PM":
+                            t1 += 12
+                        if blocks[i].children[5].value == 12 and blocks[i].children[3].value == "AM":
+                            t3 = 0
+                        if blocks[i].children[5].value != 12 and blocks[i].children[3].value == "PM":
+                            t3 += 12
+                            
+                        f"T: {int(t1):02d}:{int(t2):02d}-{int(t3):02d}:{int(t4):02d}/{blocks[i].children[8].value}\n"
+
+            await saveFile(self.main_window, filename=f"{self.create_schedule_menu.children[2].children[2].value}.txt", content=writestr)
 
         else:
             with open(base_dir / f"{self.create_schedule_menu.children[2].children[2].value}.txt", 'w') as file: 
@@ -926,8 +983,21 @@ class HelloWorld(toga.App):
                 for i in range(len(blocks)):
                     if len(blocks[i].children) > 0:
                         if any(isinstance(child, toga.TextInput) for child in blocks[i].children):
-                            scheduletowrite.append([])
-                            file.write(f"T: {blocks[i].children[1].value}:{blocks[i].children[2].value}-{blocks[i].children[4].value}:{str(blocks[i].children[5].value).ljust(2, "0")}/{blocks[i].children[6].value}\n")
+                            t1 = blocks[i].children[1].value
+                            t2 = blocks[i].children[2].value
+                            t3 = blocks[i].children[5].value
+                            t4 = blocks[i].children[6].value
+
+                            if blocks[i].children[1].value == 12 and blocks[i].children[3].value == "AM":
+                                t1 = 0
+                            if blocks[i].children[1].value != 12 and blocks[i].children[3].value == "PM":
+                                t1 += 12
+                            if blocks[i].children[5].value == 12 and blocks[i].children[3].value == "AM":
+                                t3 = 0
+                            if blocks[i].children[5].value != 12 and blocks[i].children[3].value == "PM":
+                                t3 += 12
+
+                            file.write(f"T: {int(t1):02d}:{int(t2):02d}-{int(t3):02d}:{int(t4):02d}/{blocks[i].children[8].value}\n")
 
     async def open_custom_schedule(self, widget):
         if toga.platform.current_platform == "iOS":
