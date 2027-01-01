@@ -1,6 +1,4 @@
 import os
-os.environ["TOGA_WINFORMS_USE_NETFX"] = "1" #make .net framework toga complaint go away
-os.environ["TOGA_BACKEND"] = "toga_winforms"
 import toga
 from toga.style import Pack
 from toga.constants import Direction
@@ -12,6 +10,13 @@ from pathlib import Path
 import ctypes
 import asyncio
 import tempfile
+
+if toga.platform.current_platform == "win32":
+    os.environ["TOGA_WINFORMS_USE_NETFX"] = "1" #make .net framework toga complaint go away
+    os.environ["TOGA_BACKEND"] = "toga_winforms"
+elif toga.platform.current_platform == "iOS":
+    os.environ["TOGA_BACKEND"] = "toga_iOS"
+    
 
 base_dir = Path(__file__).resolve().parent
 
@@ -167,6 +172,8 @@ def parseSchedule(path):
         schedulename = ""
 
         for item in lines:
+            item = item.strip("\n")
+            
             if item.startswith("T: "):
                 scheduletoset.append([])
                 t1 = item.strip("T: ").split("-")[0].strip("\n")
@@ -1032,13 +1039,14 @@ class HelloWorld(toga.App):
 
                         writestr = writestr + f"T: {int(t1):02d}:{int(t2):02d}-{int(t3):02d}:{int(t4):02d}/{blocks[i].children[8].value}\n"
 
+            writestr = writestr + "P: "
             if len(properties) >= 1:
                     for i in range(len(properties)):
                         if i != 0:
                             for j in range(7):
-                                writestr = writestr + f"{str(properties[i][1][j])}\n"
+                                writestr = writestr + f"{str(properties[i][1][j])}"
 
-            await saveFile(self.main_window, filename=f"{self.create_schedule_menu.children[2].children[2].value}.txt", content=writestr)
+            await saveFile(self.main_window, filename=f"{self.create_schedule_menu.children[2].children[2].value}.txt", content=f"{writestr}\n")
 
         else:
             with open(base_dir / f"{self.create_schedule_menu.children[2].children[2].value}.txt", 'w') as file: 
