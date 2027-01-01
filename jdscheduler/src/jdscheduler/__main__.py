@@ -1,5 +1,6 @@
 import os
 os.environ["TOGA_WINFORMS_USE_NETFX"] = "1" #make .net framework toga complaint go away
+os.environ["TOGA_BACKEND"] = "toga_winforms"
 import toga
 from toga.style import Pack
 from toga.constants import Direction
@@ -20,6 +21,8 @@ c_day_schedule = [3, 4, 1, 7, 8, 5]
 d_day_schedule = [2, 3, 4, 6, 7, 8]
 
 properties = [0]
+schedule_properties = [[0,1,1,1,1,1,0],[0,1,1,1,1,1,0],[0,1,1,1,1,1,0],[0,1,1,1,1,1,0],[0,1,1,1,1,1,0],[0,1,1,1,1,1,0],[0,1,1,1,1,1,0],[0,1,1,1,1,1,0],[0,1,1,1,1,1,0],[0,1,1,1,1,1,0],[0,1,1,1,1,1,0],[0,1,1,1,1,1,0],[0,1,1,1,1,1,0],[0,1,1,1,1,1,0],[0,1,1,1,1,1,0],[0,1,1,1,1,1,0],[0,1,1,1,1,1,0],[0,1,1,1,1,1,0],[0,1,1,1,1,1,0],[0,1,1,1,1,1,0]]
+
 selected_button = None
 
 class ScheduleBuilder:
@@ -36,7 +39,7 @@ class ScheduleBuilder:
                       ["10:51", "11:23", "Lunch 1"],
                       ["11:23", "11:27", "Lunch Passing Period"], 
                       ["11:27", "12:27", "L1 Block 4"], 
-                      ["11:27", "11:55", "Lunch 2"], 
+                      ["11:27", "11:55", "Lunch 2"],
                       ["11:55", "11:59", "Lunch Passing Period"],
                       ["11:59", "12:27", "L2-2 Block 4"],
                       ["11:59", "12:27", "Lunch 3"],
@@ -45,7 +48,6 @@ class ScheduleBuilder:
                       ["13:29", "13:33", "Passing Period"],
                       ["13:33", "14:31", "Block 6"]]
 
-        self.properties = "L"
         self.name = "Regular Schedule"
     def changeTimes(self, t, name):
         self.times = t
@@ -57,13 +59,22 @@ class ScheduleBuilder:
         for i in range(len(self.times)):
             if returnSecondsSince(self.times[i][0]) > 0 and returnSecondsSince(self.times[i][1]) < 0:
                 if "L1" in self.times[i][2] and lunch == "1":
-                    return [self.times[i], f"{timedelta(seconds=returnSecondsAt(self.times[i][1])-returnSecondsAt(now.strftime("%H:%M:%S")))}"]
+                    return [self.times[i], f"{timedelta(seconds=returnSecondsAt(self.times[i][1])-returnSecondsAt(now.strftime("%H:%M:%S")))}", i]
                 elif "L2" in self.times[i][2] and lunch == "2":
-                    return [self.times[i], f"{timedelta(seconds=returnSecondsAt(self.times[i][1])-returnSecondsAt(now.strftime("%H:%M:%S")))}"]
+                    return [self.times[i], f"{timedelta(seconds=returnSecondsAt(self.times[i][1])-returnSecondsAt(now.strftime("%H:%M:%S")))}", i]
                 elif "L3" in self.times[i][2] and lunch == "3":
-                    return [self.times[i], f"{timedelta(seconds=returnSecondsAt(self.times[i][1])-returnSecondsAt(now.strftime("%H:%M:%S")))}"]
+                    return [self.times[i], f"{timedelta(seconds=returnSecondsAt(self.times[i][1])-returnSecondsAt(now.strftime("%H:%M:%S")))}", i]
                 elif "L1" not in self.times[i][2] and "L2" not in self.times[i][2] and "L3" not in self.times[i][2]:
-                    return [self.times[i], f"{timedelta(seconds=returnSecondsAt(self.times[i][1])-returnSecondsAt(now.strftime("%H:%M:%S")))}"]
+                    return [self.times[i], f"{timedelta(seconds=returnSecondsAt(self.times[i][1])-returnSecondsAt(now.strftime("%H:%M:%S")))}", i]
+
+
+        closest_times = []
+        for i in range(len(self.times)):
+            usable_times = [self.times[i][0], self.times[i][1]]
+            closest_times.append(min(usable_times, key=lambda t: abs(returnSecondsAt(t)) - returnSecondsAt(now.strftime("%H:%M"))))
+
+        return [0, min(closest_times, key=lambda t: abs(returnSecondsAt(t) - returnSecondsAt(now.strftime("%H:%M")))), f"{timedelta(seconds=returnSecondsAt(min(closest_times, key=lambda t: abs(returnSecondsAt(t) - returnSecondsAt(now.strftime("%H:%M")))))-returnSecondsAt(now.strftime("%H:%M:%S")))}"]
+
 
 regular = [["7:40", "8:38", "Block 1"], 
            ["7:50", "8:10", "activity"],
@@ -143,6 +154,10 @@ def parseSchedule(path):
     T: 1431-1500/Weight Room
     T: 1530-1630/After School Activities
     """
+    global schedule_properties
+
+    schedule_properties = [[]]
+
     with open(path, 'r') as file:
         scheduletoset = []
         lines = file.readlines()
@@ -157,7 +172,6 @@ def parseSchedule(path):
                 t1 = item.strip("T: ").split("-")[0].strip("\n")
                 t2 = item.strip("T: ").split("-")[1].split("/")[0].strip("\n")
                 name = item.split("/")[1].strip("\n")
-
                 scheduletoset[i].append(t1)
                 scheduletoset[i].append(t2)
                 scheduletoset[i].append(name)
@@ -165,6 +179,29 @@ def parseSchedule(path):
                 i += 1
             elif item.startswith("ID: "):
                 schedulename = item.strip("ID: ").strip("\n")
+
+            elif item.startswith("P: "):
+                propertiesstring = item.split(" ")[1]
+
+                i = 1
+                j = 0
+                for item in propertiesstring:
+                    if i < 7:
+                        schedule_properties[j].append(int(item))
+                        i += 1
+                    else:
+                        schedule_properties[j].append(int(item))
+                        i = 1
+                        j += 1
+                        schedule_properties.append([])
+        
+        try:    
+            schedule_properties.remove([])
+            schedule_properties.remove([])
+            schedule_properties.remove([])
+            schedule_properties.remove([])
+        except:
+            pass
 
         return [scheduletoset, schedulename]
 
@@ -257,7 +294,7 @@ def check_day_over():
         for i in range(len(day)):
             day[i] = day[i].strip()
 
-    if (((seconds_elapsed > returnSecondsAt(currentschedule.times[-1][1]) or seconds_elapsed < returnSecondsAt(currentschedule.times[0][0])) and readable_current_date not in daysoff) or datetime.strptime(day[1], "%m/%d/%Y") < datetime.strptime(readable_current_date, "%m/%d/%Y")) and day_over == False:
+    if (((seconds_elapsed > returnSecondsAt(currentschedule.times[-1][1])) and readable_current_date not in daysoff) or datetime.strptime(day[1], "%m/%d/%Y") < datetime.strptime(readable_current_date, "%m/%d/%Y")) and day_over == False:
         day_over = True
 
         if day[1] != iterateDays(readable_current_date, daylettertoset, findNextDayNotOff(readable_current_date, daysoff), daysoff)[0]:
@@ -268,9 +305,10 @@ def check_day_over():
                 f.write(updated_schedule[0])
         else:
             pass
+    elif seconds_elapsed < returnSecondsAt(currentschedule.times[0][0]) and readable_current_date not in daysoff and datetime.strptime(day[1], "%m/%d/%Y") == datetime.strptime(readable_current_date, "%m/%d/%Y") and day_over == False:
+        day_over = True
 
     elif (((seconds_elapsed < returnSecondsAt(currentschedule.times[-1][1]) and seconds_elapsed > returnSecondsAt(currentschedule.times[0][0])) and readable_current_date not in daysoff) or datetime.strptime(day[1], "%m/%d/%Y") < datetime.strptime(readable_current_date, "%m/%d/%Y")) and day_over == True:
-        print("here")
         day_over = False
 
     #print(f"{datetime.strptime(day[1], "%m/%d/%Y") > datetime.strptime(readable_current_date, "%m/%d/%Y")} | {readable_current_date} | {seconds_elapsed < returnSecondsAt(currentschedule.times[0][0])} | {readable_current_date not in daysoff} | {seconds_elapsed > returnSecondsAt(currentschedule.times[-1][1])} | {datetime.strptime(day[1], "%m/%d/%Y") < datetime.strptime(readable_current_date, "%m/%d/%Y")} | {seconds_elapsed} | {returnSecondsAt(currentschedule.times[0][0])} | {day_over}")
@@ -455,7 +493,8 @@ def update_time_button(window, tlabel, fblabel):
         window.loop.call_soon_threadsafe(setattr, tlabel, "text", f"Time: {readable}")
 
         if day_over:
-            update_text = f"Time until first bell (7:40am): {timedelta(seconds=int(((returnSecondsAt("24:00")*daysUntil(day[1])) - seconds_elapsed)+returnSecondsAt(currentschedule.times[0][0])))}"
+            update_text = "Scheduling Error (No Days Selected)"
+            update_text = f"Time until day starts ({datetime.strptime(currentschedule.times[0][0], "%H:%M").strftime("%I:%M %p")}): {timedelta(seconds=int(((returnSecondsAt("24:00")*daysUntil(day[1])) - seconds_elapsed)+returnSecondsAt(currentschedule.times[0][0])))}"
         else:
             if day[0] == "A":
                 texttoupdate = currentschedule.getCurrentPeriod(lunch=schedule[8])
@@ -465,19 +504,40 @@ def update_time_button(window, tlabel, fblabel):
                 texttoupdate = currentschedule.getCurrentPeriod(lunch=schedule[10])
             elif day[0] == "D":
                 texttoupdate = currentschedule.getCurrentPeriod(lunch=schedule[11])
-            #print(texttoupdate)
 
-            if toga.platform.current_platform == "iOS" and datetime.strptime("00:05:00", "%H:%M:%S") > datetime.strptime(texttoupdate[1], "%H:%M:%S") and notification_sent == False and "Passing Period" not in texttoupdate[0][2]:
-                sendNotification(title="Next Class Starting Soon", body="", delay_seconds=0.1)
-                notification_sent = True
+            if texttoupdate[0] != 0:
+                if toga.platform.current_platform == "iOS" and datetime.strptime("00:05:00", "%H:%M:%S") > datetime.strptime(texttoupdate[1], "%H:%M:%S") and notification_sent == False and "Passing Period" not in texttoupdate[0][2]:
+                    sendNotification(title="Next Class Starting Soon", body="", delay_seconds=0.1)
+                    notification_sent = True
 
-            try:
-                if "Passing Period" not in texttoupdate[0][2]:
-                    notification_sent = False
-                
-                update_text = f"{texttoupdate[0][2].replace('L1 ', '').replace('L2 ', '').replace('L3 ', '')}: {texttoupdate[1]} Remaining"
-            except:
-                pass
+                try:
+                    if "Passing Period" not in texttoupdate[0][2]:
+                        notification_sent = False
+                except:
+                    pass
+
+                periodindex = texttoupdate[2]
+                print(texttoupdate)
+                print(schedule_properties[periodindex])
+
+                if datetime.now().strftime('%A') == "Sunday" and schedule_properties[periodindex][0] == 1:
+                    update_text = f"{texttoupdate[0][2].replace('L1 ', '').replace('L2 ', '').replace('L3 ', '')}: {texttoupdate[1]} Remaining"
+                elif datetime.now().strftime('%A') == "Monday" and schedule_properties[periodindex][1] == 1:
+                    update_text = f"{texttoupdate[0][2].replace('L1 ', '').replace('L2 ', '').replace('L3 ', '')}: {texttoupdate[1]} Remaining"
+                elif datetime.now().strftime('%A') == "Tuesday" and schedule_properties[periodindex][2] == 1:
+                    update_text = f"{texttoupdate[0][2].replace('L1 ', '').replace('L2 ', '').replace('L3 ', '')}: {texttoupdate[1]} Remaining"
+                elif datetime.now().strftime('%A') == "Wednesday" and schedule_properties[periodindex][3] == 1:
+                    update_text = f"{texttoupdate[0][2].replace('L1 ', '').replace('L2 ', '').replace('L3 ', '')}: {texttoupdate[1]} Remaining"
+                elif datetime.now().strftime('%A') == "Thursday" and schedule_properties[periodindex][4] == 1:
+                    update_text = f"{texttoupdate[0][2].replace('L1 ', '').replace('L2 ', '').replace('L3 ', '')}: {texttoupdate[1]} Remaining"
+                elif datetime.now().strftime('%A') == "Friday" and schedule_properties[periodindex][5] == 1:
+                    update_text = f"{texttoupdate[0][2].replace('L1 ', '').replace('L2 ', '').replace('L3 ', '')}: {texttoupdate[1]} Remaining"
+                elif datetime.now().strftime('%A') == "Saturday" and schedule_properties[periodindex][6] == 1:
+                    update_text = f"{texttoupdate[0][2].replace('L1 ', '').replace('L2 ', '').replace('L3 ', '')}: {texttoupdate[1]} Remaining"
+                else:
+                    update_text = "Scheduling Error (No Days Selected)"
+            else:
+                update_text = f"Time to next period: {texttoupdate[2]}"
 
         #print(update_text)
         check_day_over()
@@ -490,7 +550,7 @@ class HelloWorld(toga.App):
             requestNotificationPermissions()
 
         self.scheduletext = ""
-        if day_over:
+        if day_over and date.strptime(readable_current_date, "%m/%d/%Y") != date.strptime(day[1], "%m/%d/%Y"):
             self.daylabel = toga.Label(f"Next day: {day[0]}", style=Pack(font_size=18, text_align="left"))
         else:
             self.daylabel = toga.Label(f"Today: {day[0]}", style=Pack(font_size=18, text_align="left"))
@@ -719,8 +779,6 @@ class HelloWorld(toga.App):
                     properties[i][1][5] = 0 if self.properties_box.children[6].value == False else 1
                     properties[i][1][6] = 0 if self.properties_box.children[7].value == False else 1
 
-        print(properties)
-
     def show_menu(self, btn):
         self.main_window.content = self.menu_box
 
@@ -747,14 +805,16 @@ class HelloWorld(toga.App):
         self.update_main_schedule_text()
 
     def remove_block(self, btn):
-        for i in range(len(properties)):
-            if i != 0:
-                if btn.parent in properties[i]:
-                    properties.remove(properties[i])
+        try:
+            for i in range(len(properties)):
+                if i != 0:
+                    if btn.parent in properties[i]:
+                        properties.remove(properties[i])
+        except:
+            pass
 
         self.firstbox.remove(btn.parent)
         properties[0] -= 1
-        print(properties)
 
     def append_to_schedulebox(self, btn):
         global properties
@@ -776,8 +836,6 @@ class HelloWorld(toga.App):
         properties[properties[0]].append(btn.parent.children[0].children[-1])
         properties[properties[0]].append([0,1,1,1,1,1,0])
         
-
-        print(properties)
         self.firstbox.refresh()
 
     def change_schedule_late_arrival(self, btn):
@@ -971,8 +1029,14 @@ class HelloWorld(toga.App):
                             t3 = 0
                         if blocks[i].children[5].value != 12 and blocks[i].children[3].value == "PM":
                             t3 += 12
-                            
-                        f"T: {int(t1):02d}:{int(t2):02d}-{int(t3):02d}:{int(t4):02d}/{blocks[i].children[8].value}\n"
+
+                        writestr = writestr + f"T: {int(t1):02d}:{int(t2):02d}-{int(t3):02d}:{int(t4):02d}/{blocks[i].children[8].value}\n"
+
+            if len(properties) >= 1:
+                    for i in range(len(properties)):
+                        if i != 0:
+                            for j in range(7):
+                                writestr = writestr + f"{str(properties[i][1][j])}\n"
 
             await saveFile(self.main_window, filename=f"{self.create_schedule_menu.children[2].children[2].value}.txt", content=writestr)
 
@@ -999,6 +1063,15 @@ class HelloWorld(toga.App):
 
                             file.write(f"T: {int(t1):02d}:{int(t2):02d}-{int(t3):02d}:{int(t4):02d}/{blocks[i].children[8].value}\n")
 
+                writestr = ""
+                if len(properties) >= 1:
+                    for i in range(len(properties)):
+                        if i != 0:
+                            for j in range(7):
+                                writestr = writestr + str(properties[i][1][j])
+
+                file.write(f"P: {writestr}")
+
     async def open_custom_schedule(self, widget):
         if toga.platform.current_platform == "iOS":
             paths = await openFile(self.main_window, content_types=[plain_text, csv_type],)
@@ -1019,7 +1092,6 @@ class HelloWorld(toga.App):
                 currentschedule.changeTimes(scheduletoset[0], scheduletoset[1])
 
                 check_day_over()
-                print(day_over)
                 self.update_main_schedule_text()
 
 def main():
